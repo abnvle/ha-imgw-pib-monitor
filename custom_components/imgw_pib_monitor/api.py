@@ -93,6 +93,14 @@ class ImgwApiError(Exception):
 class ImgwApiConnectionError(ImgwApiError):
     """Exception for connection errors."""
 
+class ImgwApiNotFoundError(ImgwApiError):
+    """The API answered 404."""
+
+
+# danepubliczne answers this (or a 404) when there are no active warnings
+_NO_PRODUCTS_MESSAGE = "No products were found"
+
+
 class ImgwApiClient:
     """Client for the IMGW-PIB public API."""
 
@@ -106,6 +114,8 @@ class ImgwApiClient:
         """Fetch data from the API."""
         try:
             async with self._session.get(url, timeout=aiohttp.ClientTimeout(total=30)) as resp:
+                if resp.status == 404:
+                    raise ImgwApiNotFoundError("API returned status 404")
                 if resp.status != 200:
                     raise ImgwApiError(f"API returned status {resp.status}")
                 return await resp.json()
@@ -195,13 +205,39 @@ class ImgwApiClient:
         """Get meteorological data for all stations."""
         return await self._fetch_list(API_ENDPOINT_METEO, "meteo")
 
+    async def _fetch_warnings(self, url: str, endpoint_name: str) -> list[dict[str, Any]]:
+        """Fetch a warning list; "no warnings right now" is an empty list, not an error.
+
+        When nothing is in force, danepubliczne answers 404 or
+        {"status": false, "message": "No products were found"}. Treating that as
+        an error logged a warning on every update (issue #12) and kept the last
+        warnings on screen after they had ended.
+        """
+        try:
+            data = await self._fetch(url)
+        except ImgwApiNotFoundError:
+            _LOGGER.debug("IMGW %s: no active warnings (404)", endpoint_name)
+            return []
+        if isinstance(data, list):
+            return data
+        if isinstance(data, dict) and data.get("message") == _NO_PRODUCTS_MESSAGE:
+            _LOGGER.debug("IMGW %s: no active warnings", endpoint_name)
+            return []
+        # Any other shape: no warnings as before, but worth a log line
+        _LOGGER.warning(
+            "IMGW %s returned unexpected %s, treating as no warnings",
+            endpoint_name,
+            type(data).__name__,
+        )
+        return []
+
     async def get_warnings_meteo(self) -> list[dict[str, Any]]:
         """Get all meteorological warnings."""
-        return await self._fetch_list(API_ENDPOINT_WARNINGS_METEO, "warnings_meteo")
+        return await self._fetch_warnings(API_ENDPOINT_WARNINGS_METEO, "warnings_meteo")
 
     async def get_warnings_hydro(self) -> list[dict[str, Any]]:
         """Get all hydrological warnings."""
-        return await self._fetch_list(API_ENDPOINT_WARNINGS_HYDRO, "warnings_hydro")
+        return await self._fetch_warnings(API_ENDPOINT_WARNINGS_HYDRO, "warnings_hydro")
 
     async def get_enhanced_warnings_meteo(self) -> dict[str, Any]:
         """Get enhanced meteorological warnings from meteo.imgw.pl."""

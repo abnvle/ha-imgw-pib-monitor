@@ -255,3 +255,35 @@ class TestHydroBackup:
         assert convert_public_hydro({**base, "stan_wody": "650"})["statusCode"] == "alarm"
         assert convert_public_hydro({**base, "stan_wody": "599"})["statusCode"] is None
         assert convert_public_hydro({**base, "stan_wody": None})["statusCode"] is None
+
+
+class TestNoActiveWarnings:
+    """Issue #12: danepubliczne answers 404 when no warnings are in force."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("method", ["get_warnings_meteo", "get_warnings_hydro"])
+    async def test_404_is_empty_list_without_warning_log(self, method, caplog):
+        client = ImgwApiClient(_make_mock_session({}, status=404))
+        with caplog.at_level("WARNING"):
+            assert await getattr(client, method)() == []
+        assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+    @pytest.mark.asyncio
+    async def test_no_products_message_is_empty_list(self, caplog):
+        data = {"status": False, "message": "No products were found"}
+        client = ImgwApiClient(_make_mock_session(data))
+        with caplog.at_level("WARNING"):
+            assert await client.get_warnings_hydro() == []
+        assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+    @pytest.mark.asyncio
+    async def test_other_errors_still_raise(self):
+        client = ImgwApiClient(_make_mock_session({}, status=500))
+        with pytest.raises(ImgwApiError, match="status 500"):
+            await client.get_warnings_meteo()
+
+    @pytest.mark.asyncio
+    async def test_404_on_station_list_is_still_an_error(self):
+        client = ImgwApiClient(_make_mock_session({}, status=404))
+        with pytest.raises(ImgwApiError):
+            await client.get_all_synop_data()

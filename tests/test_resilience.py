@@ -154,3 +154,22 @@ def test_station_with_data_is_available():
     data = {DATA_TYPE_HYDRO: {"152210170": {"water_level": 100}}}
     entity = ImgwSensorEntity(_coordinator(data), HYDRO_SENSORS[0], DATA_TYPE_HYDRO, "152210170")
     assert entity.available
+
+
+
+@pytest.mark.asyncio
+async def test_ended_warnings_are_cleared_when_api_answers_404():
+    """Warnings must not stay on screen after IMGW stops publishing them."""
+    from custom_components.imgw_pib_monitor.api import ImgwApiClient, ImgwApiNotFoundError
+
+    api = _api()
+    api.get_warnings_meteo = AsyncMock(return_value=[{"id": "w1"}])
+    c = _global(api)
+    assert (await c._async_update_data())[DATA_TYPE_WARNINGS_METEO] == [{"id": "w1"}]
+
+    # Real client method, 404 from the API ("no warnings in force")
+    client = ImgwApiClient(MagicMock())
+    client._fetch = AsyncMock(side_effect=ImgwApiNotFoundError("404"))
+    api.get_warnings_meteo = client.get_warnings_meteo
+    _expire(c)
+    assert (await c._async_update_data())[DATA_TYPE_WARNINGS_METEO] == []
