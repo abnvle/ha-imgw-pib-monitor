@@ -18,7 +18,7 @@ import aiohttp
 
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import ImgwApiClient, ImgwApiError
+from .api import HYDRO_SOURCE_BACKUP, HYDRO_SOURCE_KEY, ImgwApiClient, ImgwApiError
 from .const import (
     CONF_AUTO_DETECT,
     CONF_ENABLE_ENHANCED_WARNINGS_METEO,
@@ -286,10 +286,15 @@ class ImgwDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     result[DATA_TYPE_HYDRO][sid] = parsed
                     break
 
-        # 2b. Enrich hydro with discharge and water temperature (parallel per station)
+        # 2b. Enrich hydro with discharge and water temperature (parallel per station).
+        # Stations served from the backup source already carry both — skip the
+        # per-station hydro-back calls for them (hydro-back is down anyway).
         if result[DATA_TYPE_HYDRO]:
             api = self.global_coordinator.api
-            sids = list(result[DATA_TYPE_HYDRO].keys())
+            sids = [
+                sid for sid, parsed in result[DATA_TYPE_HYDRO].items()
+                if parsed.get("data_source") != HYDRO_SOURCE_BACKUP
+            ]
 
             async def _enrich_hydro(sid: str) -> tuple[str, dict | None, dict | None]:
                 discharge = await api.get_hydro_discharge(str(sid))
@@ -495,7 +500,12 @@ class ImgwDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if water_level is not None and warning_val is not None:
             warning_remaining = warning_val - water_level
 
+        flow = data.get("flow") if isinstance(data.get("flow"), dict) else {}
+        water_temp = data.get("waterTemperature") if isinstance(data.get("waterTemperature"), dict) else {}
+
         return {
+            # "danepubliczne" when served from the backup source, else "hydro-back"
+            "data_source": data.get(HYDRO_SOURCE_KEY) or "hydro-back",
             "station_name": data.get("name"),
             "station_id": data.get("code"),
             "river": river,
@@ -510,11 +520,12 @@ class ImgwDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "warning_level": warning_val,
             "alarm_remaining": alarm_remaining,
             "warning_remaining": warning_remaining,
-            # Populated later from per-station endpoints
-            "water_temperature": None,
-            "water_temperature_date": None,
-            "flow": None,
-            "flow_date": None,
+            # hydro-back: populated later from per-station endpoints;
+            # backup source: already in the record
+            "water_temperature": self._safe_float(water_temp.get("value")),
+            "water_temperature_date": water_temp.get("date"),
+            "flow": self._safe_float(flow.get("value")),
+            "flow_date": flow.get("date"),
         }
 
     def _parse_meteo(self, data: dict[str, Any]) -> dict[str, Any]:

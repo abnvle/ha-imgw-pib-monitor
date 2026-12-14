@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "imgw_pib_monitor"
-VERSION: Final = "2.2.4"
+VERSION: Final = "2.2.5"
 USER_AGENT: Final = f"HomeAssistant-IMGW-PIB-Monitor/{VERSION}"
 MANUFACTURER: Final = "Łukasz Kozik (lkozik@evilit.pl)"
 ATTRIBUTION: Final = (
@@ -19,6 +19,8 @@ API_ENDPOINT_SYNOP: Final = f"{API_BASE_URL}/synop"
 API_ENDPOINT_METEO: Final = f"{API_BASE_URL}/meteo"
 API_ENDPOINT_WARNINGS_METEO: Final = f"{API_BASE_URL}/warningsmeteo"
 API_ENDPOINT_WARNINGS_HYDRO: Final = f"{API_BASE_URL}/warningshydro"
+# Backup source for hydro data when hydro-back is unavailable (fewer fields: no trend, no status)
+API_ENDPOINT_HYDRO_PUBLIC: Final = f"{API_BASE_URL}/hydro"
 
 # Hydro-back API (primary source for hydrological data)
 API_HYDRO_BACK_BASE_URL: Final = "https://hydro-back.imgw.pl"
