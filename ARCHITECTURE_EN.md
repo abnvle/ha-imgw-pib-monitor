@@ -212,4 +212,4 @@ The config entry version is 12. `async_migrate_entry` upgrades older entries ste
 
 Home Assistant 2024.1 or newer. The integration has no dependencies of its own: it uses `aiohttp` and `voluptuous`, which ship with HA.
 
-Tests live in `tests/` (pytest, pytest-asyncio) and run in CI on Python 3.12 and 3.13. `test_contract.py` checks live that IMGW API answers have the expected shape. The other tests need no network. See [tests/README_EN.md](tests/README_EN.md).
+Tests live in `tests/` (pytest, pytest-asyncio) and run in CI on Python 3.13 (the last Home Assistant for it, 2026.2) and 3.14 (current Home Assistant). `test_contract.py` checks live that IMGW API answers have the expected shape. The other tests need no network. See [tests/README_EN.md](tests/README_EN.md).

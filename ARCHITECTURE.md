@@ -212,4 +212,4 @@ Wersja wpisu konfiguracji to 12. `async_migrate_entry` podnosi starsze wpisy kro
 
 Home Assistant 2024.1 lub nowszy. Integracja nie ma własnych zależności: korzysta z `aiohttp` i `voluptuous` dostarczanych z HA.
 
-Testy są w katalogu `tests/` (pytest, pytest-asyncio) i działają w CI na Pythonie 3.12 i 3.13. `test_contract.py` sprawdza na żywo, czy odpowiedzi API IMGW mają oczekiwany kształt. Pozostałe testy działają bez sieci. Szczegóły w [tests/README.md](tests/README.md).
+Testy są w katalogu `tests/` (pytest, pytest-asyncio) i działają w CI na Pythonie 3.13 (ostatni Home Assistant dla tej wersji, 2026.2) i 3.14 (aktualny Home Assistant). `test_contract.py` sprawdza na żywo, czy odpowiedzi API IMGW mają oczekiwany kształt. Pozostałe testy działają bez sieci. Szczegóły w [tests/README.md](tests/README.md).
