@@ -79,3 +79,43 @@ async def test_weather_set_up_when_forecast_api_up():
 
     assert "weather" in platforms
     assert hass.data[DOMAIN]["test_entry_123_forecast"] is forecast_coordinator
+
+
+@pytest.mark.asyncio
+async def test_radar_camera_set_up_when_api_down_at_startup():
+    """An API outage at startup must not drop the radar camera either."""
+    from custom_components.imgw_pib_monitor.const import (
+        CONF_ENABLE_RADAR_CAMERA,
+        CONF_RADAR_PRODUCTS,
+    )
+
+    radar = _make_forecast_coordinator(success=False)
+
+    hass = MagicMock()
+    hass.data = {DOMAIN: {"global_coordinator": MagicMock()}}
+    hass.config_entries.async_entries.return_value = []
+    hass.config_entries.async_forward_entry_setups = AsyncMock()
+
+    entry = MagicMock()
+    entry.entry_id = "test_entry_123"
+    entry.data = {CONF_ENABLE_RADAR_CAMERA: True, CONF_RADAR_PRODUCTS: ["cmax"]}
+
+    data_coordinator = MagicMock()
+    data_coordinator.async_config_entry_first_refresh = AsyncMock()
+    integration = MagicMock()
+    integration.async_get_platforms = AsyncMock()
+
+    with (
+        patch(f"{MODULE}.ImgwDataUpdateCoordinator", return_value=data_coordinator),
+        patch(f"{MODULE}.ImgwRadarCoordinator", return_value=radar),
+        patch(f"{MODULE}.async_get_loaded_integration", return_value=integration),
+        patch(f"{MODULE}._async_cleanup_enhanced_warnings"),
+        patch(f"{MODULE}._async_cleanup_forecast"),
+        patch(f"{MODULE}.er.async_get"),
+    ):
+        assert await async_setup_entry(hass, entry) is True
+
+    platforms = hass.config_entries.async_forward_entry_setups.call_args.args[1]
+    assert "camera" in platforms
+    assert hass.data[DOMAIN]["test_entry_123_radar_cmax"] is radar
+    radar.async_config_entry_first_refresh.assert_not_called()

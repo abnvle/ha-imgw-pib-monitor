@@ -202,11 +202,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     coordinator = ImgwRadarCoordinator(hass, lat, lon, product, RADAR_SAT_UPDATE_INTERVAL, image_format)
                 else:
                     coordinator = ImgwRadarCoordinator(hass, lat, lon, product, RADAR_UPDATE_INTERVAL, image_format)
-                await coordinator.async_config_entry_first_refresh()
+                # Same as the forecast: an API outage at startup must not drop
+                # the camera until the next reload. async_refresh() doesn't
+                # raise; the camera starts unavailable and the coordinator
+                # retries on its update interval.
+                await coordinator.async_refresh()
+                if not coordinator.last_update_success:
+                    _LOGGER.warning(
+                        "Radar %s unavailable at startup, will retry: %s",
+                        product, coordinator.last_exception,
+                    )
                 hass.data[DOMAIN][f"{entry.entry_id}_radar_{product}"] = coordinator
                 loaded_products.append(product)
             except Exception as err:
-                _LOGGER.warning("Radar %s unavailable at startup, skipping: %s", product, err)
+                _LOGGER.warning("Radar %s could not be set up, skipping: %s", product, err)
 
         # Clean up products that are no longer selected
         ent_reg = er.async_get(hass)

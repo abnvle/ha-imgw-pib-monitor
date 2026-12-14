@@ -214,3 +214,16 @@ def test_forecast_interval_floor():
     with patch.object(coord_mod.DataUpdateCoordinator, "__init__", return_value=None):
         c = ImgwForecastCoordinator(MagicMock(), 52.0, 21.0, update_interval_minutes=5)
     assert c._base_interval == 600
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("resp", [
+    ProxyResponse(502, None, None, {}),
+    ProxyResponse(503, None, None, {"Retry-After": "60"}),
+])
+async def test_radar_failure_without_image_marks_unavailable(resp):
+    """No image yet + error → UpdateFailed, so the camera shows unavailable."""
+    from homeassistant.helpers.update_coordinator import UpdateFailed
+
+    with pytest.raises(UpdateFailed):
+        await _run(_radar(), resp)

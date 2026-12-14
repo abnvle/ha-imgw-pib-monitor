@@ -883,9 +883,13 @@ class _ProxyImageCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             wait = retry_after_seconds(resp.headers)
             _LOGGER.debug("Radar %s: proxy returned %s, next try in %ds", self.product, resp.status, wait)
             self.update_interval = timedelta(seconds=jittered(max(wait, self._base_interval)))
+            if not self.image_bytes:
+                raise UpdateFailed(f"Radar {self.product}: proxy busy ({resp.status})")
             return self._result()
 
         if resp.status != 200 or not resp.body:
+            if not self.image_bytes:
+                raise UpdateFailed(f"Radar {self.product}: proxy returned {resp.status}")
             # Non-200 but not a fatal error — keep old image, don't trigger backoff
             _LOGGER.debug("Radar %s returned %s, keeping previous image", self.product, resp.status)
             return self._result()
