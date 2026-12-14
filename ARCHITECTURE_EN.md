@@ -206,7 +206,7 @@ class ImgwApiClient:
 
     # Hydrological data (hydro-back.imgw.pl):
     async def get_all_hydro_data() -> list[dict]
-        # Fetches from /list/hydro — 924 stations with current water level
+        # Fetches from /list/hydro - 924 stations with current water level
         # Dedicated session with User-Agent (hydro-back requires it)
     async def get_hydro_discharge(station_id) -> dict | None
         # Current discharge from /station/hydro/discharge
@@ -275,7 +275,7 @@ SensorEntity (Home Assistant)
 - **Measurement stations**: Separate devices per station (station name + river for hydro)
 - **Meteo warnings**: Separate device per type + region (voivodeship or county)
 - **Hydro warnings**: Separate device per type + region
-- **Weather forecast**: Separate device "IMGW Prognoza — {location}"
+- **Weather forecast**: Separate device "IMGW Prognoza - {location}"
 
 ### 4a. Weather Entity (`weather.py`)
 
@@ -346,13 +346,13 @@ BinarySensorEntity (Home Assistant)
 ```
 Camera (Home Assistant)
     ├── CoordinatorEntity[ImgwRadarCoordinator]
-    │   └── ImgwRadarCamera (PNG — radar, satellite, static OZE)
+    │   └── ImgwRadarCamera (PNG - radar, satellite, static OZE)
     │       └── implements:
     │           - async_camera_image (PNG from proxy)
     │           - extra_state_attributes (lat/lon, product, timestamp)
     │           - device_info (radar device)
     └── CoordinatorEntity[ImgwRadarAnimCoordinator]
-        └── ImgwRadarAnimCamera (GIF — OZE animations)
+        └── ImgwRadarAnimCamera (GIF - OZE animations)
             └── implements:
                 - async_camera_image (animated GIF from proxy)
                 - content_type = "image/gif"
@@ -378,7 +378,7 @@ Camera (Home Assistant)
 | `water_vapor` | Water vapor 6.2µm |
 | `cloud_type` | NWC SAF cloud classification |
 
-**OZE — Renewable Energy** (refreshes every full hour):
+**OZE - Renewable Energy** (refreshes every full hour):
 
 | Product | Description | Type |
 |---------|-------------|------|
@@ -387,7 +387,7 @@ Camera (Home Assistant)
 | `oze_pv_anim` | Animated PV forecast for 24h ahead | GIF |
 | `oze_wind_anim` | Animated wind forecast for 24h ahead | GIF |
 
-OZE data comes from the ECMWF IFS 9km model (source resolution 113×132 px). Proxy upscales with nearest-neighbor (preserving legend colors), overlays OSM basemap and location marker. Timestamps aligned to full UTC hours — identical to meteo.imgw.pl.
+OZE data comes from the ECMWF IFS 9km model (source resolution 113×132 px). Proxy upscales with nearest-neighbor (preserving legend colors), overlays OSM basemap and location marker. Timestamps aligned to full UTC hours - identical to meteo.imgw.pl.
 
 #### Coordinators
 
@@ -395,7 +395,7 @@ OZE data comes from the ECMWF IFS 9km model (source resolution 113×132 px). Pro
 - Separate per product (e.g., CMAX and SRI = 2 coordinators)
 - Fetches ready-made 800×800 PNG from `imgw-api-proxy.evtlab.pl/radar`
 - Proxy composites: OSM basemap + IMGW data + marker + legend + timestamp
-- Fault tolerant — one product failure doesn't block others
+- Fault tolerant - one product failure doesn't block others
 - Interval: 5 min (radar/satellite), 30 min (OZE)
 
 **`ImgwRadarAnimCoordinator`** (OZE animations):
@@ -406,8 +406,8 @@ OZE data comes from the ECMWF IFS 9km model (source resolution 113×132 px). Pro
 - On failure keeps previous GIF (no `UpdateFailed`)
 
 #### Entity creation
-- Multi-select in config flow — any combination of 11 products
-- On option change — unused entities automatically removed from registry
+- Multi-select in config flow - any combination of 11 products
+- On option change - unused entities automatically removed from registry
 
 ### 5. Location Search (`utils.py` and `config_flow.py`)
 
@@ -716,8 +716,8 @@ for k, v in raw_attrs.items():
 - **Config version**: 11 (with automatic migration from older versions 1-10)
 - **Network**: Access to:
   - `danepubliczne.imgw.pl` (synoptic, meteo data and warnings)
-  - `hydro-back.imgw.pl` (hydrological data — water level, discharge, temperature, alarm thresholds, trend)
-  - `meteo.imgw.pl` (enhanced warnings — conditionally)
+  - `hydro-back.imgw.pl` (hydrological data - water level, discharge, temperature, alarm thresholds, trend)
+  - `meteo.imgw.pl` (enhanced warnings - conditionally)
   - `imgw-api-proxy.evtlab.pl` (location search, TERYT codes, weather forecast, radar maps, station coordinates)
   - `nominatim.openstreetmap.org` (reverse geocoding in auto-discovery mode)
 

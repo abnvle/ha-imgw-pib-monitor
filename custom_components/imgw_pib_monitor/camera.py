@@ -1,4 +1,4 @@
-"""Camera platform for IMGW-PIB Monitor — radar imagery."""
+"""Camera platform for IMGW-PIB Monitor - radar imagery."""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ class ImgwRadarCamera(CoordinatorEntity[ImgwRadarCoordinator], Camera):
         location_name = self._config_entry.data.get(CONF_LOCATION_NAME, self._config_entry.title)
         return {
             "identifiers": {(DOMAIN, f"radar_{self._config_entry.entry_id}")},
-            "name": f"IMGW Radar — {location_name}",
+            "name": f"IMGW Radar - {location_name}",
             "manufacturer": MANUFACTURER,
             "model": "Radar IMGW-PIB",
             "entry_type": "service",
@@ -124,7 +124,7 @@ class ImgwRadarAnimCamera(CoordinatorEntity[ImgwRadarAnimCoordinator], Camera):
         location_name = self._config_entry.data.get(CONF_LOCATION_NAME, self._config_entry.title)
         return {
             "identifiers": {(DOMAIN, f"radar_{self._config_entry.entry_id}")},
-            "name": f"IMGW Radar — {location_name}",
+            "name": f"IMGW Radar - {location_name}",
             "manufacturer": MANUFACTURER,
             "model": "Radar IMGW-PIB",
             "entry_type": "service",

@@ -604,7 +604,7 @@ async def async_setup_entry(
     ent_reg = er.async_get(hass)
 
     def _registered(desc: ImgwSensorEntityDescription, station_id: str | None) -> bool:
-        """Sensor existed before — keep it even without a value right now."""
+        """Sensor existed before - keep it even without a value right now."""
         uid = sensor_unique_id(entry.entry_id, desc.key, station_id)
         return ent_reg.async_get_entity_id("sensor", DOMAIN, uid) is not None
 
@@ -735,7 +735,7 @@ class ImgwSensorEntity(CoordinatorEntity[ImgwDataUpdateCoordinator], SensorEntit
 
             identifier = f"{self._data_type}_{self._station_id}_{eid}"
         else:
-            # Warnings — distinguish meteo from hydro in name
+            # Warnings - distinguish meteo from hydro in name
             voiv_code = self.coordinator.config_data.get(CONF_VOIVODESHIP, "")
             powiat_code = self.coordinator.config_data.get(CONF_POWIAT)
             use_powiat = self.coordinator.config_data.get(CONF_USE_POWIAT_FOR_WARNINGS, False)
@@ -754,10 +754,10 @@ class ImgwSensorEntity(CoordinatorEntity[ImgwDataUpdateCoordinator], SensorEntit
 
             if use_powiat and powiat_code and powiat_code != "all":
                 powiat_name = self.coordinator.config_data.get(CONF_POWIAT_NAME, powiat_code)
-                name = f"Ostrzeżenia {warning_type_label} — {powiat_name}"
+                name = f"Ostrzeżenia {warning_type_label} - {powiat_name}"
             else:
                 voiv_name = VOIVODESHIPS.get(voiv_code, voiv_code)
-                name = f"Ostrzeżenia {warning_type_label} — {voiv_name}"
+                name = f"Ostrzeżenia {warning_type_label} - {voiv_name}"
 
             model = f"Ostrzeżenia - tryb: {mode_label} | Dane z API IMGW-PIB"
 

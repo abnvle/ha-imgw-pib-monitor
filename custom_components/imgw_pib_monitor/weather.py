@@ -57,7 +57,7 @@ class ImgwWeatherEntity(CoordinatorEntity, WeatherEntity):
         """Return device info."""
         return {
             "identifiers": {(DOMAIN, f"forecast_{self._entry_id}")},
-            "name": f"IMGW Prognoza — {self._location_name}",
+            "name": f"IMGW Prognoza - {self._location_name}",
             "manufacturer": MANUFACTURER,
             "model": "Prognoza pogody | IMGW-PIB",
             "entry_type": "service",

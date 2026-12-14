@@ -48,7 +48,7 @@ Integracja Home Assistant wykorzystująca publiczne dane IMGW-PIB (Instytut Mete
 ## Zrzuty ekranu
 
 ### Wpisy integracji
-Każda lokalizacja tworzy osobne urządzenia — stacje pomiarowe, ostrzeżenia i prognozę pogody.
+Każda lokalizacja tworzy osobne urządzenia - stacje pomiarowe, ostrzeżenia i prognozę pogody.
 
 ![Wpisy integracji](docs/integration_entries.png)
 
@@ -67,7 +67,7 @@ Encja weather z aktualną pogodą, prognozą dzienną i godzinową.
 <td width="50%">
 
 ### Ostrzeżenia meteorologiczne
-8 sensorów dla każdego typu ostrzeżeń — od liczby aktywnych po pełną treść.
+8 sensorów dla każdego typu ostrzeżeń - od liczby aktywnych po pełną treść.
 
 ![Ostrzeżenia meteo](docs/meteo_warnings.png)
 
@@ -140,7 +140,7 @@ Atrybuty: nazwa stacji, ID stacji, data pomiaru, godzina pomiaru, współrzędne
 
 Atrybuty sensora stanu wody: poziom alarmowy (`alarm_level`), poziom ostrzegawczy (`warning_level`).
 
-Wszystkie dane hydrologiczne (stan wody, progi alarmowe, trend, przepływ, temperatura wody) pobierane są z hydro-back API (`hydro-back.imgw.pl`) — tego samego źródła co portal hydro.imgw.pl.
+Wszystkie dane hydrologiczne (stan wody, progi alarmowe, trend, przepływ, temperatura wody) pobierane są z hydro-back API (`hydro-back.imgw.pl`) - tego samego źródła co portal hydro.imgw.pl.
 
 ### Meteorologiczne (10 sensorów)
 
@@ -197,7 +197,7 @@ Ostrzeżenia można filtrować według:
 - Województwa (16 województw)
 - Powiatu (wyszukiwanie w opisie obszarów) - opcjonalne
 
-### Ostrzeżenia rozszerzone — meteo.imgw.pl (6 sensorów + 38 binary sensorów)
+### Ostrzeżenia rozszerzone - meteo.imgw.pl (6 sensorów + 38 binary sensorów)
 
 Opcjonalne szczegółowe ostrzeżenia meteorologiczne z API meteo.imgw.pl. Niezależne od standardowych ostrzeżeń z danepubliczne.imgw.pl.
 
@@ -214,9 +214,9 @@ Opcjonalne szczegółowe ostrzeżenia meteorologiczne z API meteo.imgw.pl. Nieza
 
 #### Binary sensory (platforma `binary_sensor`)
 
-**Per stopień** (6 sensorów): dla każdego stopnia (1, 2, 3) — osobny binary sensor dla trybu "obecne" i "aktywne".
+**Per stopień** (6 sensorów): dla każdego stopnia (1, 2, 3) - osobny binary sensor dla trybu "obecne" i "aktywne".
 
-**Per zjawisko** (32 sensory): dla każdego z 16 zjawisk meteorologicznych — osobny binary sensor dla trybu "obecne" i "aktywne":
+**Per zjawisko** (32 sensory): dla każdego z 16 zjawisk meteorologicznych - osobny binary sensor dla trybu "obecne" i "aktywne":
 
 | Kod | Zjawisko | Ikona |
 |---|---|---|
@@ -269,7 +269,7 @@ Opcjonalne encje `camera.*` z mapami generowanymi przez IMGW API Proxy. Obraz 80
 
 | Mapa | Opis | Produkt |
 |---|---|---|
-| Odbiciowość (CMAX) | Maksymalna odbiciowość radarowa — pokazuje echo chmur i opadów | `cmax` |
+| Odbiciowość (CMAX) | Maksymalna odbiciowość radarowa - pokazuje echo chmur i opadów | `cmax` |
 | Opady (SRI) | Intensywność opadu na ziemi w mm/h | `sri` |
 | Suma opadów 1h (PAC) | Skumulowany opad w ciągu ostatniej godziny w mm | `pac` |
 
@@ -278,11 +278,11 @@ Opcjonalne encje `camera.*` z mapami generowanymi przez IMGW API Proxy. Obraz 80
 | Mapa | Opis | Produkt |
 |---|---|---|
 | Kolory naturalne | Obraz satelitarny w kolorach naturalnych | `natural_color` |
-| Zachmurzenie (IR) | Mapa chmur w podczerwieni — działa 24/7, niezależnie od pory dnia | `infrared` |
-| Para wodna | Kanał pary wodnej 6.2µm — ruchy mas powietrza | `water_vapor` |
-| Typy chmur | Klasyfikacja chmur NWC SAF — niskie, średnie, wysokie, Cb | `cloud_type` |
+| Zachmurzenie (IR) | Mapa chmur w podczerwieni - działa 24/7, niezależnie od pory dnia | `infrared` |
+| Para wodna | Kanał pary wodnej 6.2µm - ruchy mas powietrza | `water_vapor` |
+| Typy chmur | Klasyfikacja chmur NWC SAF - niskie, średnie, wysokie, Cb | `cloud_type` |
 
-#### Prognozy OZE — Odnawialne Źródła Energii (odświeżanie co pełną godzinę)
+#### Prognozy OZE - Odnawialne Źródła Energii (odświeżanie co pełną godzinę)
 
 Mapy prognoz generacji energii z odnawialnych źródeł na podstawie modelu ECMWF IFS 9km. Dane identyczne jak na meteo.imgw.pl, aktualizowane co pełną godzinę UTC. Animacje pokazują prognozę na 24 godziny do przodu.
 
@@ -314,7 +314,7 @@ Mapy prognoz generacji energii z odnawialnych źródeł na podstawie modelu ECMW
 
 #### Opcje w konfiguracji
 
-W konfiguracji dostępny jest multi-select — możesz wybrać dowolną kombinację produktów:
+W konfiguracji dostępny jest multi-select - możesz wybrać dowolną kombinację produktów:
 
 | Kategoria | Produkty |
 |---|---|
@@ -620,7 +620,7 @@ Dane pochodzą z publicznego API IMGW-PIB:
 - `https://danepubliczne.imgw.pl/api/data/warningsmeteo`
 - `https://danepubliczne.imgw.pl/api/data/warningshydro`
 
-Dane hydrologiczne (hydro-back API — to samo źródło co portal hydro.imgw.pl):
+Dane hydrologiczne (hydro-back API - to samo źródło co portal hydro.imgw.pl):
 - `https://hydro-back.imgw.pl/list/hydro` (lista stacji, stan wody, progi alarmowe, trend)
 - `https://hydro-back.imgw.pl/station/hydro/discharge?id=...` (aktualny przepływ)
 - `https://hydro-back.imgw.pl/station/hydro/water-temperature?id=...` (temperatura wody)
@@ -631,7 +631,7 @@ Dane rozszerzone:
 IMGW API Proxy (prognoza, radar, satelita, OZE, koordynaty stacji):
 - `https://imgw-api-proxy.evtlab.pl/forecast` (prognoza pogody)
 - `https://imgw-api-proxy.evtlab.pl/radar?lat=...&lon=...&product=...` (mapy radarowe, satelitarne i OZE)
-- `https://imgw-api-proxy.evtlab.pl/radar?...&product=oze_pv&hour=0` (prognoza OZE — bieżąca godzina)
+- `https://imgw-api-proxy.evtlab.pl/radar?...&product=oze_pv&hour=0` (prognoza OZE - bieżąca godzina)
 - `https://imgw-api-proxy.evtlab.pl/radar?...&product=oze_pv&animate=24` (animacja OZE 24h)
 - `https://imgw-api-proxy.evtlab.pl/stations/synop` (koordynaty stacji synoptycznych)
 

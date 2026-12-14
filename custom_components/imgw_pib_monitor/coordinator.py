@@ -60,7 +60,7 @@ class ImgwGlobalDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Global coordinator to fetch all IMGW-PIB data with rate limiting."""
 
     # Per-endpoint freshness TTLs (seconds). An endpoint that was fetched within
-    # its TTL is served from cache instead of issuing a new request — this
+    # its TTL is served from cache instead of issuing a new request - this
     # decouples user-configured polling cadence from IMGW's actual update
     # frequency and is the main source of request reduction.
     ENDPOINT_TTLS: dict[str, int] = {
@@ -91,7 +91,7 @@ class ImgwGlobalDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._endpoint_last_fetch: dict[str, float] = {}
 
     async def get_synop_station_coords(self) -> dict[str, tuple[float, float]]:
-        """Return synop station coordinates — fetched from API, fallback to hardcoded."""
+        """Return synop station coordinates - fetched from API, fallback to hardcoded."""
         if not self._synop_coords_loaded:
             live = await self.api.get_synop_station_coords()
             if live:
@@ -151,7 +151,7 @@ class ImgwGlobalDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             cached_age = now - self._endpoint_last_fetch.get(key, 0.0)
             if key in self._endpoint_cache and cached_age < ttl:
                 _LOGGER.debug(
-                    "Skipping %s fetch — cached %.0fs ago (ttl %ds)",
+                    "Skipping %s fetch - cached %.0fs ago (ttl %ds)",
                     name, cached_age, ttl,
                 )
                 continue
@@ -164,7 +164,7 @@ class ImgwGlobalDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             for key, value in zip(keys_to_fetch, results):
                 # Station lists are never legitimately empty: [] means the
                 # source failed (hydro returns [] when both hydro sources are
-                # down). Warning lists can be empty — only errors count there.
+                # down). Warning lists can be empty - only errors count there.
                 failed = value is _FETCH_FAILED or (key in _STATION_LISTS and not value)
                 if failed:
                     # Keep the last good data (if any) and retry next cycle
@@ -302,7 +302,7 @@ class ImgwDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     break
 
         # 2b. Enrich hydro with discharge and water temperature (parallel per station).
-        # Stations served from the backup source already carry both — skip the
+        # Stations served from the backup source already carry both - skip the
         # per-station hydro-back calls for them (hydro-back is down anyway).
         if result[DATA_TYPE_HYDRO]:
             api = self.global_coordinator.api
@@ -333,7 +333,7 @@ class ImgwDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     parsed["water_temperature"] = self._safe_float(water_temp.get("value"))
                     parsed["water_temperature_date"] = water_temp.get("date")
                 _LOGGER.debug(
-                    "Hydro-back: station %s — state=%s, flow=%s, water_temp=%s",
+                    "Hydro-back: station %s - state=%s, flow=%s, water_temp=%s",
                     sid, parsed.get("water_level_state"),
                     parsed.get("flow"), parsed.get("water_temperature"),
                 )
@@ -883,7 +883,7 @@ class _ProxyImageCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 timeout=self._timeout,
             )
         except (aiohttp.ClientError, asyncio.TimeoutError) as err:
-            # Network error — keep old image, don't trigger exponential backoff
+            # Network error - keep old image, don't trigger exponential backoff
             _LOGGER.debug("Radar %s fetch failed: %s, keeping previous image", self.product, err)
             if self.image_bytes:
                 return self._result()
@@ -905,7 +905,7 @@ class _ProxyImageCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if resp.status != 200 or not resp.body:
             if not self.image_bytes:
                 raise UpdateFailed(f"Radar {self.product}: proxy returned {resp.status}")
-            # Non-200 but not a fatal error — keep old image, don't trigger backoff
+            # Non-200 but not a fatal error - keep old image, don't trigger backoff
             _LOGGER.debug("Radar %s returned %s, keeping previous image", self.product, resp.status)
             return self._result()
 
@@ -944,8 +944,8 @@ class ImgwRadarCoordinator(_ProxyImageCoordinator):
     ) -> None:
         """Initialize the radar coordinator."""
         interval = update_interval_seconds or RADAR_UPDATE_INTERVAL
-        # IMGW publishes a new radar frame every ~5–10 min. Don't extend past
-        # 2× base or 600 s — beyond that we'd routinely miss updates.
+        # IMGW publishes a new radar frame every ~5-10 min. Don't extend past
+        # 2× base or 600 s - beyond that we'd routinely miss updates.
         super().__init__(
             hass, f"{DOMAIN}_radar_{product}", lat, lon, product,
             interval, min(interval * 2, 600),

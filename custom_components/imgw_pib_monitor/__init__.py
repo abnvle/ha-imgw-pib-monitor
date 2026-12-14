@@ -1,4 +1,4 @@
-"""IMGW-PIB Monitor — comprehensive integration for IMGW-PIB data."""
+"""IMGW-PIB Monitor - comprehensive integration for IMGW-PIB data."""
 
 from __future__ import annotations
 
@@ -166,7 +166,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         platforms.append("binary_sensor")
         hass.data[DOMAIN][f"{entry.entry_id}_binary_sensor"] = True
     else:
-        # Enhanced warnings disabled — clean up leftover entities/devices
+        # Enhanced warnings disabled - clean up leftover entities/devices
         _async_cleanup_enhanced_warnings(hass, entry)
 
     # Forecast support (weather platform)
@@ -188,7 +188,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN][f"{entry.entry_id}_forecast"] = forecast_coordinator
         platforms.append("weather")
     else:
-        # Forecast disabled — clean up leftover entity/device from registry
+        # Forecast disabled - clean up leftover entity/device from registry
         _async_cleanup_forecast(hass, entry)
 
     # Radar camera support (camera platform)
@@ -371,7 +371,7 @@ def _migrate_radar_type_to_products(old_type: str) -> list[str]:
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Handle options update — reload the entry."""
+    """Handle options update - reload the entry."""
     await hass.config_entries.async_reload(entry.entry_id)
 
 
@@ -409,7 +409,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             )
             global_coord.update_interval = timedelta(minutes=min_interval)
         elif global_coord and not remaining_entries:
-            # Last entry removed — close API sessions and clean up
+            # Last entry removed - close API sessions and clean up
             await global_coord.api.close()
             hass.data[DOMAIN].pop("global_coordinator", None)
 

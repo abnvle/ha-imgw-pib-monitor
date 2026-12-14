@@ -836,7 +836,7 @@ class ImgwPibMonitorOptionsFlow(OptionsFlow):
             new_data[CONF_ENABLE_WEATHER_FORECAST] = enable_forecast
 
             if enable_forecast and CONF_FORECAST_LAT not in new_data:
-                # First time enabling forecast — use HA coordinates as fallback
+                # First time enabling forecast - use HA coordinates as fallback
                 new_data[CONF_FORECAST_LAT] = self.hass.config.latitude
                 new_data[CONF_FORECAST_LON] = self.hass.config.longitude
 
@@ -852,7 +852,7 @@ class ImgwPibMonitorOptionsFlow(OptionsFlow):
             new_data[CONF_ENABLE_ENHANCED_WARNINGS_METEO] = enable_enhanced
 
             if enable_enhanced and CONF_VOIVODESHIP not in new_data:
-                # First time enabling — infer voivodeship from HA coordinates
+                # First time enabling - infer voivodeship from HA coordinates
                 lat, lon = self.hass.config.latitude, self.hass.config.longitude
                 if lat is not None and lon is not None:
                     min_d, best_c = float("inf"), None

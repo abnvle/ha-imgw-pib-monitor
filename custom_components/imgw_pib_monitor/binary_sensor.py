@@ -187,7 +187,7 @@ class ImgwEnhancedBinarySensor(
 
     @property
     def device_info(self) -> dict[str, Any]:
-        """Return device info — shared with enhanced sensor entities."""
+        """Return device info - shared with enhanced sensor entities."""
         is_auto = self.coordinator.config_data.get(CONF_AUTO_DETECT, False)
         mode_label = "autodiscovery" if is_auto else "manual"
         eid = self.coordinator.config_entry.entry_id
@@ -207,10 +207,10 @@ class ImgwEnhancedBinarySensor(
             powiat_name = self.coordinator.config_data.get(
                 CONF_POWIAT_NAME, powiat_code
             )
-            name = f"Ostrzeżenia {warning_type_label} — {powiat_name}"
+            name = f"Ostrzeżenia {warning_type_label} - {powiat_name}"
         else:
             voiv_name = VOIVODESHIPS.get(voiv_code, voiv_code)
-            name = f"Ostrzeżenia {warning_type_label} — {voiv_name}"
+            name = f"Ostrzeżenia {warning_type_label} - {voiv_name}"
 
         return {
             "identifiers": {(DOMAIN, identifier)},

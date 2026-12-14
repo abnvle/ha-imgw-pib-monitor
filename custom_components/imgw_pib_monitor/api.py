@@ -99,7 +99,7 @@ class ImgwApiClient:
     def __init__(self, session: aiohttp.ClientSession) -> None:
         """Initialize the API client."""
         self._session = session
-        # Which source served hydro data last time — logs only on a switch
+        # Which source served hydro data last time - logs only on a switch
         self._hydro_source: str | None = None
 
     async def _fetch(self, url: str) -> list[dict[str, Any]] | dict[str, Any]:
@@ -167,7 +167,7 @@ class ImgwApiClient:
         data = await self._fetch_hydro_back(API_HYDRO_BACK_LIST_URL, "hydro_list")
         if isinstance(data, list) and data:
             if self._hydro_source == HYDRO_SOURCE_BACKUP:
-                _LOGGER.info("Hydro-back is available again — using it as the hydro data source")
+                _LOGGER.info("Hydro-back is available again - using it as the hydro data source")
             self._hydro_source = "hydro-back"
             return data
 
@@ -179,7 +179,7 @@ class ImgwApiClient:
         converted = [c for c in (convert_public_hydro(i) for i in public) if c]
         if converted and self._hydro_source != HYDRO_SOURCE_BACKUP:
             _LOGGER.warning(
-                "Hydro-back unavailable — using danepubliczne.imgw.pl as a backup "
+                "Hydro-back unavailable - using danepubliczne.imgw.pl as a backup "
                 "(until hydro-back is back: no water level trend, status only warning/alarm)"
             )
         if converted:
@@ -226,7 +226,7 @@ class ImgwApiClient:
     async def get_synop_station_coords(self) -> dict[str, tuple[float, float]]:
         """Return {station_id: (lat, lon)} for synoptic stations from IMGW API Proxy.
 
-        Falls back to empty dict on failure — callers should use SYNOP_STATIONS as fallback.
+        Falls back to empty dict on failure - callers should use SYNOP_STATIONS as fallback.
         """
         url = f"{FORECAST_API_URL}/stations/synop"
         try:
@@ -254,7 +254,7 @@ class ImgwApiClient:
             sid = item.get("code")
             name = item.get("name")
             river_raw = item.get("river", "")
-            # River field contains code in parentheses, e.g. "Dunajec (214)" — strip it
+            # River field contains code in parentheses, e.g. "Dunajec (214)" - strip it
             river = river_raw.split("(")[0].strip() if river_raw else ""
             if sid and name:
                 label = f"{name} ({river})" if river else name

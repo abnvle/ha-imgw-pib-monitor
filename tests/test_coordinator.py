@@ -1,4 +1,4 @@
-"""Tests for data coordinators — parsing and helper logic."""
+"""Tests for data coordinators - parsing and helper logic."""
 
 from __future__ import annotations
 

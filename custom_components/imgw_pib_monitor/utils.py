@@ -76,7 +76,7 @@ async def reverse_geocode(
 
     Returns:
         Location details dictionary with keys: teryt, province, district,
-        commune, name — or None if nothing found within 50 km.
+        commune, name - or None if nothing found within 50 km.
     """
     if not search_hints:
         return None
