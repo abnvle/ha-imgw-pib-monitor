@@ -28,6 +28,8 @@ from homeassistant.helpers.selector import (
 
 from .api import ImgwApiClient, ImgwApiError
 from .const import (
+    CONF_RADAR_WEBP,
+    DEFAULT_RADAR_WEBP,
     CONF_AUTO_DETECT,
     CONF_ENABLE_ENHANCED_WARNINGS_METEO,
     CONF_ENABLE_RADAR_CAMERA,
@@ -842,6 +844,8 @@ class ImgwPibMonitorOptionsFlow(OptionsFlow):
             radar_products = user_input.get(CONF_RADAR_PRODUCTS, [])
             new_data[CONF_ENABLE_RADAR_CAMERA] = len(radar_products) > 0
             new_data[CONF_RADAR_PRODUCTS] = radar_products
+            if CONF_RADAR_WEBP in user_input:
+                new_data[CONF_RADAR_WEBP] = user_input[CONF_RADAR_WEBP]
 
             # Handle enhanced warnings toggle
             enable_enhanced = user_input.get(CONF_ENABLE_ENHANCED_WARNINGS_METEO, False)
@@ -908,6 +912,11 @@ class ImgwPibMonitorOptionsFlow(OptionsFlow):
             CONF_RADAR_PRODUCTS,
             default=current_radar_products,
         )] = RADAR_PRODUCTS_SELECTOR
+
+        schema[vol.Optional(
+            CONF_RADAR_WEBP,
+            default=self._config_entry.data.get(CONF_RADAR_WEBP, DEFAULT_RADAR_WEBP),
+        )] = BooleanSelector()
 
         return self.async_show_form(
             step_id="init",

@@ -13,6 +13,8 @@ from homeassistant.loader import async_get_loaded_integration
 
 from .api import ImgwApiClient
 from .const import (
+    CONF_RADAR_WEBP,
+    DEFAULT_RADAR_WEBP,
     ALL_KNOWN_PRODUCTS,
     ANIM_PRODUCT_SET,
     ANIM_PRODUCTS,
@@ -181,6 +183,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         lat = entry.data.get(CONF_FORECAST_LAT, hass.config.latitude)
         lon = entry.data.get(CONF_FORECAST_LON, hass.config.longitude)
 
+        image_format = "webp" if entry.data.get(CONF_RADAR_WEBP, DEFAULT_RADAR_WEBP) else "png"
         loaded_products = []
         for product in radar_products:
             try:
@@ -188,11 +191,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     base_product = ANIM_PRODUCTS[product]
                     coordinator = ImgwRadarAnimCoordinator(hass, lat, lon, base_product, 24)
                 elif product in OZE_PRODUCTS:
-                    coordinator = ImgwRadarCoordinator(hass, lat, lon, product, RADAR_OZE_UPDATE_INTERVAL)
+                    coordinator = ImgwRadarCoordinator(hass, lat, lon, product, RADAR_OZE_UPDATE_INTERVAL, image_format)
                 elif product in SAT_PRODUCTS:
-                    coordinator = ImgwRadarCoordinator(hass, lat, lon, product, RADAR_SAT_UPDATE_INTERVAL)
+                    coordinator = ImgwRadarCoordinator(hass, lat, lon, product, RADAR_SAT_UPDATE_INTERVAL, image_format)
                 else:
-                    coordinator = ImgwRadarCoordinator(hass, lat, lon, product, RADAR_UPDATE_INTERVAL)
+                    coordinator = ImgwRadarCoordinator(hass, lat, lon, product, RADAR_UPDATE_INTERVAL, image_format)
                 await coordinator.async_config_entry_first_refresh()
                 hass.data[DOMAIN][f"{entry.entry_id}_radar_{product}"] = coordinator
                 loaded_products.append(product)

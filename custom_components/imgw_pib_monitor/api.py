@@ -231,7 +231,7 @@ class ImgwApiClient:
         url = f"{FORECAST_API_URL}/stations/synop"
         try:
             async with self._session.get(
-                url, timeout=aiohttp.ClientTimeout(total=10)
+                url, headers={"User-Agent": USER_AGENT}, timeout=aiohttp.ClientTimeout(total=10)
             ) as resp:
                 if resp.status != 200:
                     _LOGGER.warning("Station coords API returned %s", resp.status)

@@ -50,8 +50,12 @@ class ImgwRadarCamera(CoordinatorEntity[ImgwRadarCoordinator], Camera):
 
     _attr_has_entity_name = True
     _attr_attribution = ATTRIBUTION
-    _attr_content_type = "image/png"
     _attr_frame_interval = 60
+
+    @property
+    def content_type(self) -> str:
+        """PNG or WebP, whatever the proxy actually sent."""
+        return self.coordinator.content_type
 
     def __init__(self, coordinator, config_entry, product):
         CoordinatorEntity.__init__(self, coordinator)

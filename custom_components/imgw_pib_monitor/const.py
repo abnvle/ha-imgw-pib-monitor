@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "imgw_pib_monitor"
-VERSION: Final = "2.2.5"
+VERSION: Final = "3.0.0"
 USER_AGENT: Final = f"HomeAssistant-IMGW-PIB-Monitor/{VERSION}"
 MANUFACTURER: Final = "Łukasz Kozik (lkozik@evilit.pl)"
 ATTRIBUTION: Final = (
@@ -199,8 +199,13 @@ CONF_RADAR_PRODUCTS: Final = "radar_products"
 # Legacy key — kept for migration
 CONF_RADAR_TYPE: Final = "radar_type"
 RADAR_UPDATE_INTERVAL: Final = 300  # 5 minutes, in seconds
-RADAR_SAT_UPDATE_INTERVAL: Final = 300  # 5 minutes for satellite (same as radar)
-RADAR_OZE_UPDATE_INTERVAL: Final = 300  # 5 minutes — same as radar/satellite
+# Per product, matched to how often the source changes:
+RADAR_SAT_UPDATE_INTERVAL: Final = 600  # satellite: new image every 10–15 min
+RADAR_OZE_UPDATE_INTERVAL: Final = 1800  # OZE forecast map: changes hourly
+RADAR_ANIM_UPDATE_INTERVAL: Final = 1800  # OZE animation: changes hourly
+# Radar/satellite images: WebP (~4× smaller) unless the user picks PNG
+CONF_RADAR_WEBP: Final = "radar_webp"
+DEFAULT_RADAR_WEBP: Final = True
 
 # Radar product catalog — kept here (not in camera.py) so __init__.py can import
 # without pulling in the camera platform module on the event loop.
