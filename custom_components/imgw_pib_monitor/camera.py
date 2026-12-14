@@ -52,14 +52,10 @@ class ImgwRadarCamera(CoordinatorEntity[ImgwRadarCoordinator], Camera):
     _attr_attribution = ATTRIBUTION
     _attr_frame_interval = 60
 
-    @property
-    def content_type(self) -> str:
-        """PNG or WebP, whatever the proxy actually sent."""
-        return self.coordinator.content_type
-
     def __init__(self, coordinator, config_entry, product):
         CoordinatorEntity.__init__(self, coordinator)
         Camera.__init__(self)
+        self.content_type = coordinator.content_type
         self._config_entry = config_entry
         self._product = product
         self._attr_unique_id = f"{DOMAIN}_radar_{product}_{config_entry.entry_id}"
@@ -78,9 +74,12 @@ class ImgwRadarCamera(CoordinatorEntity[ImgwRadarCoordinator], Camera):
         }
 
     def camera_image(self, width=None, height=None):
+        self.content_type = self.coordinator.content_type
         return self.coordinator.image_bytes
 
     async def async_camera_image(self, width=None, height=None):
+        # HA reads self.content_type right after this call
+        self.content_type = self.coordinator.content_type
         return self.coordinator.image_bytes
 
     @property
@@ -108,12 +107,12 @@ class ImgwRadarAnimCamera(CoordinatorEntity[ImgwRadarAnimCoordinator], Camera):
 
     _attr_has_entity_name = True
     _attr_attribution = ATTRIBUTION
-    _attr_content_type = "image/gif"
     _attr_frame_interval = 300
 
     def __init__(self, coordinator, config_entry, product):
         CoordinatorEntity.__init__(self, coordinator)
         Camera.__init__(self)
+        self.content_type = coordinator.content_type
         self._config_entry = config_entry
         self._product = product
         self._attr_unique_id = f"{DOMAIN}_radar_{product}_{config_entry.entry_id}"
@@ -132,9 +131,12 @@ class ImgwRadarAnimCamera(CoordinatorEntity[ImgwRadarAnimCoordinator], Camera):
         }
 
     def camera_image(self, width=None, height=None):
+        self.content_type = self.coordinator.content_type
         return self.coordinator.image_bytes
 
     async def async_camera_image(self, width=None, height=None):
+        # HA reads self.content_type right after this call
+        self.content_type = self.coordinator.content_type
         return self.coordinator.image_bytes
 
     @property
