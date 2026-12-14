@@ -152,3 +152,54 @@ async def test_entry_loads_when_station_data_down_at_startup():
     data_coordinator.async_config_entry_first_refresh.assert_not_called()
     assert hass.data[DOMAIN]["test_entry_123"] is data_coordinator
     assert "sensor" in hass.config_entries.async_forward_entry_setups.call_args.args[1]
+
+
+# ── device registry cleanup (issue #15) ───────────────────────
+
+def _device(device_id: str, identifier: str) -> MagicMock:
+    device = MagicMock()
+    device.id = device_id
+    device.name = device_id
+    device.identifiers = {(DOMAIN, identifier)}
+    return device
+
+
+@pytest.mark.parametrize(
+    ("cleanup", "identifier"),
+    [("_async_cleanup_forecast", "forecast_e1"), ("_async_cleanup_radar", "radar_e1")],
+)
+def test_cleanup_finds_device_without_deprecated_lookup(cleanup, identifier):
+    """Device is found among the entry's own devices, never via async_get_device()."""
+    import custom_components.imgw_pib_monitor as integration
+
+    entry = MagicMock()
+    entry.entry_id = "e1"
+    dev_reg = MagicMock()
+    dev_reg.async_get_device.side_effect = AssertionError("deprecated API used")
+    devices = [_device("other", "synop_123"), _device("target", identifier)]
+
+    with (
+        patch(f"{MODULE}.er.async_get"),
+        patch(f"{MODULE}.dr.async_get", return_value=dev_reg),
+        patch(f"{MODULE}.dr.async_entries_for_config_entry", return_value=devices) as entries,
+    ):
+        getattr(integration, cleanup)(MagicMock(), entry)
+
+    entries.assert_called_with(dev_reg, "e1")
+    dev_reg.async_remove_device.assert_called_once_with("target")
+    dev_reg.async_get_device.assert_not_called()
+
+
+def test_cleanup_without_device_removes_nothing():
+    import custom_components.imgw_pib_monitor as integration
+
+    entry = MagicMock()
+    entry.entry_id = "e1"
+    dev_reg = MagicMock()
+    with (
+        patch(f"{MODULE}.er.async_get"),
+        patch(f"{MODULE}.dr.async_get", return_value=dev_reg),
+        patch(f"{MODULE}.dr.async_entries_for_config_entry", return_value=[]),
+    ):
+        integration._async_cleanup_forecast(MagicMock(), entry)
+    dev_reg.async_remove_device.assert_not_called()

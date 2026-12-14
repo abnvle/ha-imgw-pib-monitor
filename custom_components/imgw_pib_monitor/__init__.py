@@ -50,6 +50,22 @@ from .coordinator import (
 _LOGGER = logging.getLogger(__name__)
 
 
+def _async_find_entry_device(
+    dev_reg: dr.DeviceRegistry, entry: ConfigEntry, identifier: str
+) -> dr.DeviceEntry | None:
+    """Find this entry's device with the given identifier.
+
+    Searches only the entry's own devices instead of calling
+    dev_reg.async_get_device(), which is deprecated since HA 2026.11 and stops
+    working in 2027.8 (identifiers are no longer unique across config entries).
+    async_entries_for_config_entry() exists in every supported HA version.
+    """
+    for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
+        if (DOMAIN, identifier) in device.identifiers:
+            return device
+    return None
+
+
 def _async_cleanup_forecast(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Remove forecast entity and device from registries when forecast is disabled."""
     ent_reg = er.async_get(hass)
@@ -61,9 +77,7 @@ def _async_cleanup_forecast(hass: HomeAssistant, entry: ConfigEntry) -> None:
         _LOGGER.debug("Removed forecast entity: %s", entity_id)
 
     dev_reg = dr.async_get(hass)
-    device = dev_reg.async_get_device(
-        identifiers={(DOMAIN, f"forecast_{entry.entry_id}")}
-    )
+    device = _async_find_entry_device(dev_reg, entry, f"forecast_{entry.entry_id}")
     if device:
         dev_reg.async_remove_device(device.id)
         _LOGGER.debug("Removed forecast device: %s", device.name)
@@ -104,9 +118,7 @@ def _async_cleanup_radar(hass: HomeAssistant, entry: ConfigEntry) -> None:
             _LOGGER.debug("Removed radar camera entity: %s", entity_id)
 
     dev_reg = dr.async_get(hass)
-    device = dev_reg.async_get_device(
-        identifiers={(DOMAIN, f"radar_{entry.entry_id}")}
-    )
+    device = _async_find_entry_device(dev_reg, entry, f"radar_{entry.entry_id}")
     if device:
         dev_reg.async_remove_device(device.id)
         _LOGGER.debug("Removed radar device: %s", device.name)
