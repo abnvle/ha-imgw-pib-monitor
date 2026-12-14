@@ -23,6 +23,7 @@ from homeassistant.const import (
     EntityCategory,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -710,7 +711,7 @@ class ImgwSensorEntity(CoordinatorEntity[ImgwDataUpdateCoordinator], SensorEntit
         return {"station_suffix": ""}
 
     @property
-    def device_info(self) -> dict[str, Any]:
+    def device_info(self) -> DeviceInfo:
         """Return device info."""
         is_auto = self.coordinator.config_data.get(CONF_AUTO_DETECT, False)
         mode_label = "autodiscovery" if is_auto else "manual"
@@ -761,14 +762,14 @@ class ImgwSensorEntity(CoordinatorEntity[ImgwDataUpdateCoordinator], SensorEntit
 
             model = f"Ostrzeżenia - tryb: {mode_label} | Dane z API IMGW-PIB"
 
-        return {
-            "identifiers": {(DOMAIN, identifier)},
-            "name": name,
-            "manufacturer": MANUFACTURER,
-            "model": model,
-            "entry_type": "service",
-            "configuration_url": "https://github.com/abnvle/ha-imgw-pib-monitor",
-        }
+        return DeviceInfo(
+            identifiers={(DOMAIN, identifier)},
+            name=name,
+            manufacturer=MANUFACTURER,
+            model=model,
+            entry_type=DeviceEntryType.SERVICE,
+            configuration_url="https://github.com/abnvle/ha-imgw-pib-monitor",
+        )
 
     @property
     def native_value(self) -> Any:

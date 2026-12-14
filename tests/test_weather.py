@@ -267,16 +267,22 @@ class TestWeatherHourlyForecast:
 # ── Device info ───────────────────────────────────────────────
 
 
+def _info_field(info, key):
+    """DeviceInfo is a TypedDict (dict) up to HA 2026 and a dataclass after;
+    reading it dict-style on the dataclass is deprecated."""
+    return info[key] if isinstance(info, dict) else getattr(info, key)
+
+
 class TestWeatherDeviceInfo:
     """Tests for weather entity device info."""
 
     def test_device_info_name(self):
         entity = _make_weather_entity()
         info = entity.device_info
-        assert "Warszawa" in info["name"]
+        assert "Warszawa" in _info_field(info, "name")
 
     def test_device_info_identifiers(self):
         entity = _make_weather_entity()
         info = entity.device_info
-        identifiers = info["identifiers"]
+        identifiers = _info_field(info, "identifiers")
         assert ("imgw_pib_monitor", "forecast_test_entry_123") in identifiers

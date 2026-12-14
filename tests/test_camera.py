@@ -50,3 +50,14 @@ async def test_camera_content_type_follows_response():
     coordinator.image_bytes = b"PNG"
     assert await camera.async_camera_image() == b"PNG"
     assert camera.content_type == "image/png"
+
+
+@pytest.mark.parametrize("cls", [ImgwRadarCamera, ImgwRadarAnimCamera])
+def test_camera_device_info_is_device_info(cls):
+    from homeassistant.helpers.device_registry import DeviceEntryType
+
+    info = cls(_coordinator("image/png", None), _entry(), "cmax").device_info
+    get = (lambda k: info[k]) if isinstance(info, dict) else (lambda k: getattr(info, k))
+    assert get("identifiers") == {("imgw_pib_monitor", "radar_e1")}
+    assert get("entry_type") == DeviceEntryType.SERVICE
+    assert get("name").startswith("IMGW Radar - ")

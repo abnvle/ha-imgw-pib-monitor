@@ -8,6 +8,7 @@ from typing import Any
 from homeassistant.components.camera import Camera
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -62,16 +63,16 @@ class ImgwRadarCamera(CoordinatorEntity[ImgwRadarCoordinator], Camera):
         self._attr_name = PRODUCT_LABELS.get(product, product)
 
     @property
-    def device_info(self):
+    def device_info(self) -> DeviceInfo:
         location_name = self._config_entry.data.get(CONF_LOCATION_NAME, self._config_entry.title)
-        return {
-            "identifiers": {(DOMAIN, f"radar_{self._config_entry.entry_id}")},
-            "name": f"IMGW Radar - {location_name}",
-            "manufacturer": MANUFACTURER,
-            "model": "Radar IMGW-PIB",
-            "entry_type": "service",
-            "configuration_url": "https://github.com/abnvle/ha-imgw-pib-monitor",
-        }
+        return DeviceInfo(
+            identifiers={(DOMAIN, f"radar_{self._config_entry.entry_id}")},
+            name=f"IMGW Radar - {location_name}",
+            manufacturer=MANUFACTURER,
+            model="Radar IMGW-PIB",
+            entry_type=DeviceEntryType.SERVICE,
+            configuration_url="https://github.com/abnvle/ha-imgw-pib-monitor",
+        )
 
     def camera_image(self, width=None, height=None):
         self.content_type = self.coordinator.content_type
@@ -119,16 +120,16 @@ class ImgwRadarAnimCamera(CoordinatorEntity[ImgwRadarAnimCoordinator], Camera):
         self._attr_name = PRODUCT_LABELS.get(product, product)
 
     @property
-    def device_info(self):
+    def device_info(self) -> DeviceInfo:
         location_name = self._config_entry.data.get(CONF_LOCATION_NAME, self._config_entry.title)
-        return {
-            "identifiers": {(DOMAIN, f"radar_{self._config_entry.entry_id}")},
-            "name": f"IMGW Radar - {location_name}",
-            "manufacturer": MANUFACTURER,
-            "model": "Radar IMGW-PIB",
-            "entry_type": "service",
-            "configuration_url": "https://github.com/abnvle/ha-imgw-pib-monitor",
-        }
+        return DeviceInfo(
+            identifiers={(DOMAIN, f"radar_{self._config_entry.entry_id}")},
+            name=f"IMGW Radar - {location_name}",
+            manufacturer=MANUFACTURER,
+            model="Radar IMGW-PIB",
+            entry_type=DeviceEntryType.SERVICE,
+            configuration_url="https://github.com/abnvle/ha-imgw-pib-monitor",
+        )
 
     def camera_image(self, width=None, height=None):
         self.content_type = self.coordinator.content_type
