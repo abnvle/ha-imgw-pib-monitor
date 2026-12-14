@@ -1,0 +1,81 @@
+"""Tests for config entry setup."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from homeassistant.helpers.update_coordinator import UpdateFailed
+
+from custom_components.imgw_pib_monitor import async_setup_entry
+from custom_components.imgw_pib_monitor.const import (
+    CONF_ENABLE_WEATHER_FORECAST,
+    DOMAIN,
+)
+
+MODULE = "custom_components.imgw_pib_monitor"
+
+
+def _make_forecast_coordinator(success: bool) -> MagicMock:
+    """Forecast coordinator mock behaving like DataUpdateCoordinator."""
+    coordinator = MagicMock()
+    error = UpdateFailed("IMGW forecast API returned 502")
+
+    async def _refresh() -> None:
+        coordinator.last_update_success = success
+        coordinator.last_exception = None if success else error
+
+    coordinator.async_refresh = AsyncMock(side_effect=_refresh)
+    coordinator.async_config_entry_first_refresh = AsyncMock(
+        side_effect=None if success else error
+    )
+    return coordinator
+
+
+async def _setup_with_forecast(forecast_coordinator: MagicMock):
+    hass = MagicMock()
+    hass.data = {DOMAIN: {"global_coordinator": MagicMock()}}
+    hass.config_entries.async_entries.return_value = []
+    hass.config_entries.async_forward_entry_setups = AsyncMock()
+
+    entry = MagicMock()
+    entry.entry_id = "test_entry_123"
+    entry.data = {CONF_ENABLE_WEATHER_FORECAST: True}
+
+    data_coordinator = MagicMock()
+    data_coordinator.async_config_entry_first_refresh = AsyncMock()
+    integration = MagicMock()
+    integration.async_get_platforms = AsyncMock()
+
+    with (
+        patch(f"{MODULE}.ImgwDataUpdateCoordinator", return_value=data_coordinator),
+        patch(f"{MODULE}.ImgwForecastCoordinator", return_value=forecast_coordinator),
+        patch(f"{MODULE}.async_get_loaded_integration", return_value=integration),
+        patch(f"{MODULE}._async_cleanup_enhanced_warnings"),
+        patch(f"{MODULE}._async_cleanup_radar"),
+    ):
+        assert await async_setup_entry(hass, entry) is True
+
+    platforms = hass.config_entries.async_forward_entry_setups.call_args.args[1]
+    return hass, platforms
+
+
+@pytest.mark.asyncio
+async def test_weather_set_up_when_forecast_api_down_at_startup():
+    """A forecast API outage at startup must not drop the weather entity."""
+    forecast_coordinator = _make_forecast_coordinator(success=False)
+
+    hass, platforms = await _setup_with_forecast(forecast_coordinator)
+
+    assert "weather" in platforms
+    assert hass.data[DOMAIN]["test_entry_123_forecast"] is forecast_coordinator
+
+
+@pytest.mark.asyncio
+async def test_weather_set_up_when_forecast_api_up():
+    forecast_coordinator = _make_forecast_coordinator(success=True)
+
+    hass, platforms = await _setup_with_forecast(forecast_coordinator)
+
+    assert "weather" in platforms
+    assert hass.data[DOMAIN]["test_entry_123_forecast"] is forecast_coordinator

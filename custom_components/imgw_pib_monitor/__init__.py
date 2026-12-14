@@ -163,16 +163,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Forecast support (weather platform)
     if entry.data.get(CONF_ENABLE_WEATHER_FORECAST):
-        try:
-            lat = entry.data.get(CONF_FORECAST_LAT, hass.config.latitude)
-            lon = entry.data.get(CONF_FORECAST_LON, hass.config.longitude)
+        lat = entry.data.get(CONF_FORECAST_LAT, hass.config.latitude)
+        lon = entry.data.get(CONF_FORECAST_LON, hass.config.longitude)
 
-            forecast_coordinator = ImgwForecastCoordinator(hass, lat, lon, update_interval)
-            await forecast_coordinator.async_config_entry_first_refresh()
-            hass.data[DOMAIN][f"{entry.entry_id}_forecast"] = forecast_coordinator
-            platforms.append("weather")
-        except Exception as err:
-            _LOGGER.warning("Forecast unavailable at startup, skipping: %s", err)
+        forecast_coordinator = ImgwForecastCoordinator(hass, lat, lon, update_interval)
+        # Don't let a temporary forecast API outage at startup drop the weather
+        # entity until the next reload. async_refresh() doesn't raise: on failure
+        # the entity is added as unavailable and the coordinator keeps retrying
+        # on its regular update interval.
+        await forecast_coordinator.async_refresh()
+        if not forecast_coordinator.last_update_success:
+            _LOGGER.warning(
+                "Forecast unavailable at startup, will retry: %s",
+                forecast_coordinator.last_exception,
+            )
+        hass.data[DOMAIN][f"{entry.entry_id}_forecast"] = forecast_coordinator
+        platforms.append("weather")
     else:
         # Forecast disabled — clean up leftover entity/device from registry
         _async_cleanup_forecast(hass, entry)
