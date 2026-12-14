@@ -94,7 +94,8 @@
           "use_powiat_for_warnings": "Filtruj ostrzeżenia tylko dla mojego powiatu",
           "enable_weather_forecast": "Pobieraj prognozę pogody (dzienna i godzinowa)",
           "enable_enhanced_warnings_meteo": "Włącz rozszerzone ostrzeżenia meteo (meteo.imgw.pl)",
-          "radar_products": "Mapy radarowe i satelitarne"
+          "radar_products": "Mapy radarowe i satelitarne",
+          "radar_webp": "Mapy w formacie WebP (ok. 4× mniejsze; wyłącz, jeśli automatyzacje wymagają PNG)"
         }
       }
     }

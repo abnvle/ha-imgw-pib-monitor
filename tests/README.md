@@ -1,4 +1,4 @@
-# Testy — IMGW-PIB Monitor
+# Testy - IMGW-PIB Monitor
 
 *[English version](README_EN.md)*
 
@@ -45,18 +45,18 @@ tests/
 
 ### Testy jednostkowe (`-m "not contract"`)
 
-Testują logikę biznesową w izolacji — bez internetu, bez działającej instancji
+Testują logikę biznesową w izolacji - bez internetu, bez działającej instancji
 Home Assistant. Odpowiedzi API są mockowane danymi z `conftest.py`.
 
 | Plik | Co testuje |
 |------|-----------|
-| `test_api.py` | `ImgwApiClient` — `_fetch()`, obsługa błędów HTTP, metody synop/hydro/meteo/warnings, mapowanie stacji |
-| `test_config_flow.py` | Przepływ konfiguracji — tryb auto (GPS), tryb manual, inferowanie województwa z koordynatów, walidacja |
-| `test_const.py` | `parse_imgw_icon()` — mapowanie kodów ikon IMGW na warunki HA; spójność stałych (województwa, stacje, współrzędne) |
-| `test_coordinator.py` | `_safe_float()`, `_safe_int()`, `_parse_synop()`, `_parse_hydro()`, `_parse_meteo()`, `_parse_warnings_meteo()`, `_parse_warnings_hydro()` — konwersja surowego JSON na dane sensorów |
-| `test_sensor.py` | Deskryptory sensorów — unikalne klucze, `value_fn` dla każdego typu danych, ekstrakcja wartości z danych koordynatora |
-| `test_utils.py` | `haversine()` — odległość między punktami; `nominatim_reverse_geocode()`, `reverse_geocode()`, `geocode_location()` — geokodowanie z mockiem |
-| `test_weather.py` | Encja pogodowa — właściwości current, condition (ikona + fallback), extra attributes, prognoza dzienna (grupowanie po dacie, scalanie dzień+noc), prognoza godzinowa |
+| `test_api.py` | `ImgwApiClient` - `_fetch()`, obsługa błędów HTTP, metody synop/hydro/meteo/warnings, mapowanie stacji |
+| `test_config_flow.py` | Przepływ konfiguracji - tryb auto (GPS), tryb manual, inferowanie województwa z koordynatów, walidacja |
+| `test_const.py` | `parse_imgw_icon()` - mapowanie kodów ikon IMGW na warunki HA; spójność stałych (województwa, stacje, współrzędne) |
+| `test_coordinator.py` | `_safe_float()`, `_safe_int()`, `_parse_synop()`, `_parse_hydro()`, `_parse_meteo()`, `_parse_warnings_meteo()`, `_parse_warnings_hydro()` - konwersja surowego JSON na dane sensorów |
+| `test_sensor.py` | Deskryptory sensorów - unikalne klucze, `value_fn` dla każdego typu danych, ekstrakcja wartości z danych koordynatora |
+| `test_utils.py` | `haversine()` - odległość między punktami; `nominatim_reverse_geocode()`, `reverse_geocode()`, `geocode_location()` - geokodowanie z mockiem |
+| `test_weather.py` | Encja pogodowa - właściwości current, condition (ikona + fallback), extra attributes, prognoza dzienna (grupowanie po dacie, scalanie dzień+noc), prognoza godzinowa |
 
 ### Testy kontraktowe (`-m contract`)
 
@@ -75,7 +75,7 @@ z tym, czego oczekuje kod integracji.
 | `test_reverse_geocode_response_schema` | `nominatim.openstreetmap.org/reverse` | Reverse geocode, `address` z `city`/`town`/`village` |
 
 > Testy ostrzeżeń (meteo/hydro) używają `pytest.skip()` gdy brak aktywnych
-> ostrzeżeń — nie da się zweryfikować schematu pustej listy.
+> ostrzeżeń - nie da się zweryfikować schematu pustej listy.
 
 ## Przydatne komendy
 

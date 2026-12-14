@@ -1,4 +1,4 @@
-"""IMGW-PIB Monitor — comprehensive integration for IMGW-PIB data."""
+"""IMGW-PIB Monitor - comprehensive integration for IMGW-PIB data."""
 
 from __future__ import annotations
 
@@ -13,6 +13,8 @@ from homeassistant.loader import async_get_loaded_integration
 
 from .api import ImgwApiClient
 from .const import (
+    CONF_RADAR_WEBP,
+    DEFAULT_RADAR_WEBP,
     ALL_KNOWN_PRODUCTS,
     ANIM_PRODUCT_SET,
     ANIM_PRODUCTS,
@@ -48,6 +50,22 @@ from .coordinator import (
 _LOGGER = logging.getLogger(__name__)
 
 
+def _async_find_entry_device(
+    dev_reg: dr.DeviceRegistry, entry: ConfigEntry, identifier: str
+) -> dr.DeviceEntry | None:
+    """Find this entry's device with the given identifier.
+
+    Searches only the entry's own devices instead of calling
+    dev_reg.async_get_device(), which is deprecated since HA 2026.11 and stops
+    working in 2027.8 (identifiers are no longer unique across config entries).
+    async_entries_for_config_entry() exists in every supported HA version.
+    """
+    for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
+        if (DOMAIN, identifier) in device.identifiers:
+            return device
+    return None
+
+
 def _async_cleanup_forecast(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Remove forecast entity and device from registries when forecast is disabled."""
     ent_reg = er.async_get(hass)
@@ -59,9 +77,7 @@ def _async_cleanup_forecast(hass: HomeAssistant, entry: ConfigEntry) -> None:
         _LOGGER.debug("Removed forecast entity: %s", entity_id)
 
     dev_reg = dr.async_get(hass)
-    device = dev_reg.async_get_device(
-        identifiers={(DOMAIN, f"forecast_{entry.entry_id}")}
-    )
+    device = _async_find_entry_device(dev_reg, entry, f"forecast_{entry.entry_id}")
     if device:
         dev_reg.async_remove_device(device.id)
         _LOGGER.debug("Removed forecast device: %s", device.name)
@@ -102,9 +118,7 @@ def _async_cleanup_radar(hass: HomeAssistant, entry: ConfigEntry) -> None:
             _LOGGER.debug("Removed radar camera entity: %s", entity_id)
 
     dev_reg = dr.async_get(hass)
-    device = dev_reg.async_get_device(
-        identifiers={(DOMAIN, f"radar_{entry.entry_id}")}
-    )
+    device = _async_find_entry_device(dev_reg, entry, f"radar_{entry.entry_id}")
     if device:
         dev_reg.async_remove_device(device.id)
         _LOGGER.debug("Removed radar device: %s", device.name)
@@ -144,7 +158,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         update_interval=update_interval,
     )
 
-    await coordinator.async_config_entry_first_refresh()
+    # Like the forecast and radar: an IMGW outage at startup must not block
+    # the whole entry (forecast, radar) nor drop station sensors. Sensors are
+    # set up unavailable and the coordinator retries on its update interval.
+    await coordinator.async_refresh()
+    if not coordinator.last_update_success:
+        _LOGGER.warning(
+            "IMGW station data unavailable at startup, will retry: %s",
+            coordinator.last_exception,
+        )
 
     hass.data[DOMAIN][entry.entry_id] = coordinator
 
@@ -156,7 +178,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         platforms.append("binary_sensor")
         hass.data[DOMAIN][f"{entry.entry_id}_binary_sensor"] = True
     else:
-        # Enhanced warnings disabled — clean up leftover entities/devices
+        # Enhanced warnings disabled - clean up leftover entities/devices
         _async_cleanup_enhanced_warnings(hass, entry)
 
     # Forecast support (weather platform)
@@ -178,7 +200,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN][f"{entry.entry_id}_forecast"] = forecast_coordinator
         platforms.append("weather")
     else:
-        # Forecast disabled — clean up leftover entity/device from registry
+        # Forecast disabled - clean up leftover entity/device from registry
         _async_cleanup_forecast(hass, entry)
 
     # Radar camera support (camera platform)
@@ -187,6 +209,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         lat = entry.data.get(CONF_FORECAST_LAT, hass.config.latitude)
         lon = entry.data.get(CONF_FORECAST_LON, hass.config.longitude)
 
+        image_format = "webp" if entry.data.get(CONF_RADAR_WEBP, DEFAULT_RADAR_WEBP) else "png"
         loaded_products = []
         for product in radar_products:
             try:
@@ -194,16 +217,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     base_product = ANIM_PRODUCTS[product]
                     coordinator = ImgwRadarAnimCoordinator(hass, lat, lon, base_product, 24)
                 elif product in OZE_PRODUCTS:
-                    coordinator = ImgwRadarCoordinator(hass, lat, lon, product, RADAR_OZE_UPDATE_INTERVAL)
+                    coordinator = ImgwRadarCoordinator(hass, lat, lon, product, RADAR_OZE_UPDATE_INTERVAL, image_format)
                 elif product in SAT_PRODUCTS:
-                    coordinator = ImgwRadarCoordinator(hass, lat, lon, product, RADAR_SAT_UPDATE_INTERVAL)
+                    coordinator = ImgwRadarCoordinator(hass, lat, lon, product, RADAR_SAT_UPDATE_INTERVAL, image_format)
                 else:
-                    coordinator = ImgwRadarCoordinator(hass, lat, lon, product, RADAR_UPDATE_INTERVAL)
-                await coordinator.async_config_entry_first_refresh()
+                    coordinator = ImgwRadarCoordinator(hass, lat, lon, product, RADAR_UPDATE_INTERVAL, image_format)
+                # Same as the forecast: an API outage at startup must not drop
+                # the camera until the next reload. async_refresh() doesn't
+                # raise; the camera starts unavailable and the coordinator
+                # retries on its update interval.
+                await coordinator.async_refresh()
+                if not coordinator.last_update_success:
+                    _LOGGER.warning(
+                        "Radar %s unavailable at startup, will retry: %s",
+                        product, coordinator.last_exception,
+                    )
                 hass.data[DOMAIN][f"{entry.entry_id}_radar_{product}"] = coordinator
                 loaded_products.append(product)
             except Exception as err:
-                _LOGGER.warning("Radar %s unavailable at startup, skipping: %s", product, err)
+                _LOGGER.warning("Radar %s could not be set up, skipping: %s", product, err)
 
         # Clean up products that are no longer selected
         ent_reg = er.async_get(hass)
@@ -351,7 +383,7 @@ def _migrate_radar_type_to_products(old_type: str) -> list[str]:
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Handle options update — reload the entry."""
+    """Handle options update - reload the entry."""
     await hass.config_entries.async_reload(entry.entry_id)
 
 
@@ -389,7 +421,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             )
             global_coord.update_interval = timedelta(minutes=min_interval)
         elif global_coord and not remaining_entries:
-            # Last entry removed — close API sessions and clean up
+            # Last entry removed - close API sessions and clean up
             await global_coord.api.close()
             hass.data[DOMAIN].pop("global_coordinator", None)
 

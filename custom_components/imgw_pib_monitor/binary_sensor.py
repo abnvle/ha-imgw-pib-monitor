@@ -13,6 +13,7 @@ from homeassistant.components.binary_sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -186,8 +187,8 @@ class ImgwEnhancedBinarySensor(
         return attrs or None
 
     @property
-    def device_info(self) -> dict[str, Any]:
-        """Return device info — shared with enhanced sensor entities."""
+    def device_info(self) -> DeviceInfo:
+        """Return device info - shared with enhanced sensor entities."""
         is_auto = self.coordinator.config_data.get(CONF_AUTO_DETECT, False)
         mode_label = "autodiscovery" if is_auto else "manual"
         eid = self.coordinator.config_entry.entry_id
@@ -207,16 +208,16 @@ class ImgwEnhancedBinarySensor(
             powiat_name = self.coordinator.config_data.get(
                 CONF_POWIAT_NAME, powiat_code
             )
-            name = f"Ostrzeżenia {warning_type_label} — {powiat_name}"
+            name = f"Ostrzeżenia {warning_type_label} - {powiat_name}"
         else:
             voiv_name = VOIVODESHIPS.get(voiv_code, voiv_code)
-            name = f"Ostrzeżenia {warning_type_label} — {voiv_name}"
+            name = f"Ostrzeżenia {warning_type_label} - {voiv_name}"
 
-        return {
-            "identifiers": {(DOMAIN, identifier)},
-            "name": name,
-            "manufacturer": MANUFACTURER,
-            "model": f"Ostrzeżenia - tryb: {mode_label} | Dane z API meteo.imgw.pl",
-            "entry_type": "service",
-            "configuration_url": "https://github.com/abnvle/ha-imgw-pib-monitor",
-        }
+        return DeviceInfo(
+            identifiers={(DOMAIN, identifier)},
+            name=name,
+            manufacturer=MANUFACTURER,
+            model=f"Ostrzeżenia - tryb: {mode_label} | Dane z API meteo.imgw.pl",
+            entry_type=DeviceEntryType.SERVICE,
+            configuration_url="https://github.com/abnvle/ha-imgw-pib-monitor",
+        )

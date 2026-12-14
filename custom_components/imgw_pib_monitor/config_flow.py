@@ -28,6 +28,8 @@ from homeassistant.helpers.selector import (
 
 from .api import ImgwApiClient, ImgwApiError
 from .const import (
+    CONF_RADAR_WEBP,
+    DEFAULT_RADAR_WEBP,
     CONF_AUTO_DETECT,
     CONF_ENABLE_ENHANCED_WARNINGS_METEO,
     CONF_ENABLE_RADAR_CAMERA,
@@ -834,7 +836,7 @@ class ImgwPibMonitorOptionsFlow(OptionsFlow):
             new_data[CONF_ENABLE_WEATHER_FORECAST] = enable_forecast
 
             if enable_forecast and CONF_FORECAST_LAT not in new_data:
-                # First time enabling forecast — use HA coordinates as fallback
+                # First time enabling forecast - use HA coordinates as fallback
                 new_data[CONF_FORECAST_LAT] = self.hass.config.latitude
                 new_data[CONF_FORECAST_LON] = self.hass.config.longitude
 
@@ -842,13 +844,15 @@ class ImgwPibMonitorOptionsFlow(OptionsFlow):
             radar_products = user_input.get(CONF_RADAR_PRODUCTS, [])
             new_data[CONF_ENABLE_RADAR_CAMERA] = len(radar_products) > 0
             new_data[CONF_RADAR_PRODUCTS] = radar_products
+            if CONF_RADAR_WEBP in user_input:
+                new_data[CONF_RADAR_WEBP] = user_input[CONF_RADAR_WEBP]
 
             # Handle enhanced warnings toggle
             enable_enhanced = user_input.get(CONF_ENABLE_ENHANCED_WARNINGS_METEO, False)
             new_data[CONF_ENABLE_ENHANCED_WARNINGS_METEO] = enable_enhanced
 
             if enable_enhanced and CONF_VOIVODESHIP not in new_data:
-                # First time enabling — infer voivodeship from HA coordinates
+                # First time enabling - infer voivodeship from HA coordinates
                 lat, lon = self.hass.config.latitude, self.hass.config.longitude
                 if lat is not None and lon is not None:
                     min_d, best_c = float("inf"), None
@@ -908,6 +912,11 @@ class ImgwPibMonitorOptionsFlow(OptionsFlow):
             CONF_RADAR_PRODUCTS,
             default=current_radar_products,
         )] = RADAR_PRODUCTS_SELECTOR
+
+        schema[vol.Optional(
+            CONF_RADAR_WEBP,
+            default=self._config_entry.data.get(CONF_RADAR_WEBP, DEFAULT_RADAR_WEBP),
+        )] = BooleanSelector()
 
         return self.async_show_form(
             step_id="init",

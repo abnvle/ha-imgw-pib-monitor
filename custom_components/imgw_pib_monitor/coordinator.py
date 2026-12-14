@@ -18,7 +18,7 @@ import aiohttp
 
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import ImgwApiClient, ImgwApiError
+from .api import HYDRO_SOURCE_BACKUP, HYDRO_SOURCE_KEY, ImgwApiClient, ImgwApiError
 from .const import (
     CONF_AUTO_DETECT,
     CONF_ENABLE_ENHANCED_WARNINGS_METEO,
@@ -39,24 +39,28 @@ from .const import (
     DATA_TYPE_WARNINGS_METEO_ENHANCED,
     DEFAULT_MAX_DISTANCE,
     DOMAIN,
-    FORECAST_API_URL,
     FORECAST_UPDATE_INTERVAL,
     HYDRO_TREND_MAP,
-    RADAR_OZE_UPDATE_INTERVAL,
+    RADAR_ANIM_UPDATE_INTERVAL,
     RADAR_UPDATE_INTERVAL,
     SYNOP_STATIONS,
     VOIVODESHIP_CAPITALS,
     VOIVODESHIPS,
 )
+from .proxy import ProxyResponse, conditional_get, jittered, retry_after_seconds, round_coord
 from .utils import haversine
 
 _LOGGER = logging.getLogger(__name__)
+
+_FETCH_FAILED = object()
+_STATION_LISTS = frozenset({DATA_TYPE_SYNOP, DATA_TYPE_HYDRO, DATA_TYPE_METEO})
+
 
 class ImgwGlobalDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Global coordinator to fetch all IMGW-PIB data with rate limiting."""
 
     # Per-endpoint freshness TTLs (seconds). An endpoint that was fetched within
-    # its TTL is served from cache instead of issuing a new request — this
+    # its TTL is served from cache instead of issuing a new request - this
     # decouples user-configured polling cadence from IMGW's actual update
     # frequency and is the main source of request reduction.
     ENDPOINT_TTLS: dict[str, int] = {
@@ -87,7 +91,7 @@ class ImgwGlobalDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._endpoint_last_fetch: dict[str, float] = {}
 
     async def get_synop_station_coords(self) -> dict[str, tuple[float, float]]:
-        """Return synop station coordinates — fetched from API, fallback to hardcoded."""
+        """Return synop station coordinates - fetched from API, fallback to hardcoded."""
         if not self._synop_coords_loaded:
             live = await self.api.get_synop_station_coords()
             if live:
@@ -118,7 +122,7 @@ class ImgwGlobalDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     return res
                 except (ImgwApiError, asyncio.TimeoutError) as err:
                     _LOGGER.warning("Error fetching IMGW endpoint %s: %s", endpoint_name, err)
-                    return default
+                    return _FETCH_FAILED
 
         # Only fetch enhanced warnings if any entry has them enabled
         fetch_enhanced = any(
@@ -147,16 +151,27 @@ class ImgwGlobalDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             cached_age = now - self._endpoint_last_fetch.get(key, 0.0)
             if key in self._endpoint_cache and cached_age < ttl:
                 _LOGGER.debug(
-                    "Skipping %s fetch — cached %.0fs ago (ttl %ds)",
+                    "Skipping %s fetch - cached %.0fs ago (ttl %ds)",
                     name, cached_age, ttl,
                 )
                 continue
             keys_to_fetch.append(key)
             coros_to_run.append(_fetch_with_limit(factory(), name, default))
 
+        defaults = {key: default for key, _, default, _ in endpoint_specs}
         if coros_to_run:
             results = await asyncio.gather(*coros_to_run)
             for key, value in zip(keys_to_fetch, results):
+                # Station lists are never legitimately empty: [] means the
+                # source failed (hydro returns [] when both hydro sources are
+                # down). Warning lists can be empty - only errors count there.
+                failed = value is _FETCH_FAILED or (key in _STATION_LISTS and not value)
+                if failed:
+                    # Keep the last good data (if any) and retry next cycle
+                    # instead of wiping the stations for a whole TTL.
+                    if key not in self._endpoint_cache:
+                        self._endpoint_cache[key] = defaults[key]
+                    continue
                 self._endpoint_cache[key] = value
                 self._endpoint_last_fetch[key] = now
 
@@ -286,10 +301,15 @@ class ImgwDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     result[DATA_TYPE_HYDRO][sid] = parsed
                     break
 
-        # 2b. Enrich hydro with discharge and water temperature (parallel per station)
+        # 2b. Enrich hydro with discharge and water temperature (parallel per station).
+        # Stations served from the backup source already carry both - skip the
+        # per-station hydro-back calls for them (hydro-back is down anyway).
         if result[DATA_TYPE_HYDRO]:
             api = self.global_coordinator.api
-            sids = list(result[DATA_TYPE_HYDRO].keys())
+            sids = [
+                sid for sid, parsed in result[DATA_TYPE_HYDRO].items()
+                if parsed.get("data_source") != HYDRO_SOURCE_BACKUP
+            ]
 
             async def _enrich_hydro(sid: str) -> tuple[str, dict | None, dict | None]:
                 discharge = await api.get_hydro_discharge(str(sid))
@@ -313,7 +333,7 @@ class ImgwDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     parsed["water_temperature"] = self._safe_float(water_temp.get("value"))
                     parsed["water_temperature_date"] = water_temp.get("date")
                 _LOGGER.debug(
-                    "Hydro-back: station %s — state=%s, flow=%s, water_temp=%s",
+                    "Hydro-back: station %s - state=%s, flow=%s, water_temp=%s",
                     sid, parsed.get("water_level_state"),
                     parsed.get("flow"), parsed.get("water_temperature"),
                 )
@@ -495,7 +515,12 @@ class ImgwDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if water_level is not None and warning_val is not None:
             warning_remaining = warning_val - water_level
 
+        flow = data.get("flow") if isinstance(data.get("flow"), dict) else {}
+        water_temp = data.get("waterTemperature") if isinstance(data.get("waterTemperature"), dict) else {}
+
         return {
+            # "danepubliczne" when served from the backup source, else "hydro-back"
+            "data_source": data.get(HYDRO_SOURCE_KEY) or "hydro-back",
             "station_name": data.get("name"),
             "station_id": data.get("code"),
             "river": river,
@@ -510,11 +535,12 @@ class ImgwDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "warning_level": warning_val,
             "alarm_remaining": alarm_remaining,
             "warning_remaining": warning_remaining,
-            # Populated later from per-station endpoints
-            "water_temperature": None,
-            "water_temperature_date": None,
-            "flow": None,
-            "flow_date": None,
+            # hydro-back: populated later from per-station endpoints;
+            # backup source: already in the record
+            "water_temperature": self._safe_float(water_temp.get("value")),
+            "water_temperature_date": water_temp.get("date"),
+            "flow": self._safe_float(flow.get("value")),
+            "flow_date": flow.get("date"),
         }
 
     def _parse_meteo(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -737,19 +763,24 @@ class ImgwDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
 
 class ImgwForecastCoordinator(DataUpdateCoordinator[dict[str, Any]]):
-    """Fetch weather forecast data from IMGW API Proxy."""
+    """Fetch weather forecast data from IMGW API Proxy.
+
+    Conditional requests: the proxy answers 304 when the forecast hasn't
+    changed, so most polls transfer no body. The IMGW model updates hourly,
+    so polling is never faster than FORECAST_UPDATE_INTERVAL (10 min), even
+    when the entry's general update interval is lower.
+    """
 
     def __init__(self, hass: HomeAssistant, lat: float, lon: float, update_interval_minutes: int | None = None) -> None:
         """Initialize the forecast coordinator."""
+        base_seconds = FORECAST_UPDATE_INTERVAL
         if update_interval_minutes is not None:
-            base_seconds = update_interval_minutes * 60
-        else:
-            base_seconds = FORECAST_UPDATE_INTERVAL
+            base_seconds = max(update_interval_minutes * 60, FORECAST_UPDATE_INTERVAL)
         super().__init__(
             hass,
             _LOGGER,
             name=f"{DOMAIN}_forecast",
-            update_interval=timedelta(seconds=base_seconds),
+            update_interval=timedelta(seconds=jittered(base_seconds)),
         )
         self.lat = lat
         self.lon = lon
@@ -757,180 +788,204 @@ class ImgwForecastCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # IMGW forecast data refreshes ~hourly; cap backoff at 1h or 6× base.
         self._max_interval = max(min(base_seconds * 6, 3600), base_seconds)
         self._unchanged_count = 0
+        self._etag: str | None = None
         self._payload_hash: str | None = None
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch forecast data from IMGW API Proxy."""
-        url = f"{FORECAST_API_URL}/forecast?lat={self.lat}&lon={self.lon}"
         session = async_get_clientsession(self.hass)
         try:
-            async with session.get(
-                url, timeout=aiohttp.ClientTimeout(total=15)
-            ) as resp:
-                if resp.status != 200:
-                    raise UpdateFailed(
-                        f"IMGW forecast API returned {resp.status}"
-                    )
-                raw = await resp.read()
-                new_hash = hashlib.md5(raw).hexdigest()
-                if self._payload_hash is not None and new_hash == self._payload_hash:
-                    self._unchanged_count += 1
-                else:
-                    self._unchanged_count = 0
-                self._payload_hash = new_hash
-                self._adapt_interval()
+            resp = await conditional_get(
+                session, "/forecast",
+                {"lat": round_coord(self.lat), "lon": round_coord(self.lon)},
+                etag=self._etag if self.data else None,
+                timeout=15,
+            )
+        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+            if self.data:
+                _LOGGER.debug("Forecast fetch failed, keeping previous data: %s", err)
+                return self.data
+            raise UpdateFailed(f"Error communicating with IMGW forecast API: {err}") from err
 
-                data = json.loads(raw)
-                if "data" in data and isinstance(data["data"], dict):
-                    return data["data"]
-                return data
-        except aiohttp.ClientError as err:
-            raise UpdateFailed(
-                f"Error communicating with IMGW forecast API: {err}"
-            ) from err
+        if resp.not_modified and self.data:
+            self._unchanged_count += 1
+            self._adapt_interval()
+            return self.data
+        if resp.throttled:
+            self._throttle(resp)
+            if self.data:
+                return self.data
+            raise UpdateFailed(f"IMGW forecast API busy ({resp.status})")
+        if resp.status != 200 or resp.body is None:
+            if self.data:
+                _LOGGER.debug("Forecast API returned %s, keeping previous data", resp.status)
+                return self.data
+            raise UpdateFailed(f"IMGW forecast API returned {resp.status}")
+
+        new_hash = hashlib.md5(resp.body).hexdigest()
+        self._unchanged_count = self._unchanged_count + 1 if new_hash == self._payload_hash else 0
+        self._payload_hash = new_hash
+        self._etag = resp.etag
+        self._adapt_interval()
+
+        data = json.loads(resp.body)
+        if "data" in data and isinstance(data["data"], dict):
+            return data["data"]
+        return data
+
+    def _throttle(self, resp: ProxyResponse) -> None:
+        wait = retry_after_seconds(resp.headers)
+        _LOGGER.debug("Forecast API returned %s, next try in %ds", resp.status, wait)
+        self.update_interval = timedelta(seconds=jittered(max(wait, self._base_interval)))
 
     def _adapt_interval(self) -> None:
         """Extend polling interval after consecutive unchanged payloads."""
-        if self._unchanged_count >= 2:
-            new_interval = self._max_interval
-        else:
-            new_interval = self._base_interval
-        if self.update_interval != timedelta(seconds=new_interval):
-            _LOGGER.debug(
-                "Forecast interval adapted: %ds (unchanged_count=%d)",
-                new_interval, self._unchanged_count,
-            )
-            self.update_interval = timedelta(seconds=new_interval)
+        target = self._max_interval if self._unchanged_count >= 2 else self._base_interval
+        self.update_interval = timedelta(seconds=jittered(target))
 
 
-class ImgwRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
-    """Fetch radar map image from IMGW API Proxy."""
+class _ProxyImageCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+    """Common logic for radar/satellite/OZE images from the proxy.
 
-    def __init__(self, hass: HomeAssistant, lat: float, lon: float, product: str = "cmax", update_interval_seconds: int | None = None) -> None:
-        """Initialize the radar coordinator."""
-        interval = update_interval_seconds or RADAR_UPDATE_INTERVAL
-        super().__init__(
-            hass,
-            _LOGGER,
-            name=f"{DOMAIN}_radar_{product}",
-            update_interval=timedelta(seconds=interval),
-        )
+    - conditional GET (If-None-Match → 304 keeps the current image),
+    - no cache busting, versioned User-Agent, rounded coordinates,
+    - jittered interval, Retry-After on 429/503,
+    - errors never drop the last good image.
+    """
+
+    _timeout: float = 30
+
+    def __init__(self, hass: HomeAssistant, name: str, lat: float, lon: float, product: str, interval: int, max_interval: int) -> None:
+        super().__init__(hass, _LOGGER, name=name, update_interval=timedelta(seconds=jittered(interval)))
         self.lat = lat
         self.lon = lon
         self.product = product
         self.image_bytes: bytes | None = None
         self.image_timestamp: str | None = None
+        self.content_type: str = "image/png"
+        self._etag: str | None = None
         self._base_interval = interval
-        # IMGW publishes a new radar frame ~every 10 min. Don't extend past
-        # 2× base or 600s — beyond that we'd routinely miss updates.
-        self._max_interval = max(min(interval * 2, 600), interval)
+        self._max_interval = max(max_interval, interval)
         self._unchanged_count = 0
 
+    def _params(self) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def _result(self) -> dict[str, Any]:
+        return {"timestamp": self.image_timestamp}
+
     async def _async_update_data(self) -> dict[str, Any]:
-        """Fetch radar map from IMGW API Proxy."""
-        url = f"{FORECAST_API_URL}/radar?lat={self.lat}&lon={self.lon}&product={self.product}&t={int(time.time())}"
         session = async_get_clientsession(self.hass)
         try:
-            async with session.get(
-                url, timeout=aiohttp.ClientTimeout(total=30),
-                headers={"Cache-Control": "no-cache"},
-            ) as resp:
-                if resp.status == 200:
-                    prev_ts = self.image_timestamp
-                    self.image_bytes = await resp.read()
-                    new_ts = resp.headers.get("X-Radar-Timestamp")
-                    cache_status = resp.headers.get("X-Cache", "")
-                    if cache_status == "STALE":
-                        _LOGGER.debug("Radar %s got stale image (ts=%s)", self.product, new_ts)
-                    if new_ts and new_ts != prev_ts:
-                        _LOGGER.debug("Radar %s updated: %s → %s", self.product, prev_ts, new_ts)
-                    self.image_timestamp = new_ts
-                    if new_ts and prev_ts and new_ts == prev_ts:
-                        self._unchanged_count += 1
-                    else:
-                        self._unchanged_count = 0
-                    self._adapt_interval()
-                    return {"timestamp": self.image_timestamp}
-                # Non-200 but not a fatal error — keep old image, don't trigger backoff
-                _LOGGER.debug("Radar %s returned %s, keeping previous image", self.product, resp.status)
-                return {"timestamp": self.image_timestamp}
+            resp = await conditional_get(
+                session, "/radar", self._params(),
+                etag=self._etag if self.image_bytes else None,
+                timeout=self._timeout,
+            )
         except (aiohttp.ClientError, asyncio.TimeoutError) as err:
-            # Network error — keep old image, don't trigger exponential backoff
+            # Network error - keep old image, don't trigger exponential backoff
             _LOGGER.debug("Radar %s fetch failed: %s, keeping previous image", self.product, err)
             if self.image_bytes:
-                return {"timestamp": self.image_timestamp}
+                return self._result()
             raise UpdateFailed(f"Radar {self.product} unavailable: {err}") from err
+
+        if resp.not_modified and self.image_bytes:
+            self._unchanged_count += 1
+            self._adapt_interval()
+            return self._result()
+
+        if resp.throttled:
+            wait = retry_after_seconds(resp.headers)
+            _LOGGER.debug("Radar %s: proxy returned %s, next try in %ds", self.product, resp.status, wait)
+            self.update_interval = timedelta(seconds=jittered(max(wait, self._base_interval)))
+            if not self.image_bytes:
+                raise UpdateFailed(f"Radar {self.product}: proxy busy ({resp.status})")
+            return self._result()
+
+        if resp.status != 200 or not resp.body:
+            if not self.image_bytes:
+                raise UpdateFailed(f"Radar {self.product}: proxy returned {resp.status}")
+            # Non-200 but not a fatal error - keep old image, don't trigger backoff
+            _LOGGER.debug("Radar %s returned %s, keeping previous image", self.product, resp.status)
+            return self._result()
+
+        prev_ts = self.image_timestamp
+        new_ts = resp.headers.get("X-Radar-Timestamp") or None
+        if resp.headers.get("X-Cache") == "STALE":
+            _LOGGER.debug("Radar %s got stale image (ts=%s)", self.product, new_ts)
+        unchanged = (new_ts is not None and new_ts == prev_ts) or resp.body == self.image_bytes
+        self._unchanged_count = self._unchanged_count + 1 if unchanged else 0
+
+        self.image_bytes = resp.body
+        self.image_timestamp = new_ts
+        self.content_type = (resp.headers.get("Content-Type") or self.content_type).split(";")[0].strip()
+        # A STALE answer is a stand-in: don't let its ETag suppress the real image
+        self._etag = resp.etag if resp.headers.get("X-Cache") != "STALE" else None
+        self._adapt_interval()
+        return self._result()
 
     def _adapt_interval(self) -> None:
         """Extend polling interval after consecutive unchanged frames."""
-        new_interval = self._max_interval if self._unchanged_count >= 2 else self._base_interval
-        if self.update_interval != timedelta(seconds=new_interval):
-            _LOGGER.debug(
-                "Radar %s interval adapted: %ds (unchanged_count=%d)",
-                self.product, new_interval, self._unchanged_count,
-            )
-            self.update_interval = timedelta(seconds=new_interval)
+        target = self._max_interval if self._unchanged_count >= 2 else self._base_interval
+        self.update_interval = timedelta(seconds=jittered(target))
 
 
-class ImgwRadarAnimCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+class ImgwRadarCoordinator(_ProxyImageCoordinator):
+    """Fetch a radar / satellite / OZE map image from IMGW API Proxy."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        lat: float,
+        lon: float,
+        product: str = "cmax",
+        update_interval_seconds: int | None = None,
+        image_format: str = "png",
+    ) -> None:
+        """Initialize the radar coordinator."""
+        interval = update_interval_seconds or RADAR_UPDATE_INTERVAL
+        # IMGW publishes a new radar frame every ~5-10 min. Don't extend past
+        # 2× base or 600 s - beyond that we'd routinely miss updates.
+        super().__init__(
+            hass, f"{DOMAIN}_radar_{product}", lat, lon, product,
+            interval, min(interval * 2, 600),
+        )
+        self.image_format = "webp" if image_format == "webp" else "png"
+        self.content_type = f"image/{self.image_format}"
+
+    def _params(self) -> dict[str, Any]:
+        return {
+            "lat": round_coord(self.lat),
+            "lon": round_coord(self.lon),
+            "product": self.product,
+            # Older proxies ignore it and send PNG; content_type follows the response
+            "format": self.image_format if self.image_format != "png" else None,
+        }
+
+
+class ImgwRadarAnimCoordinator(_ProxyImageCoordinator):
     """Fetch animated GIF from IMGW API Proxy for OZE products."""
+
+    _timeout = 60
 
     def __init__(self, hass: HomeAssistant, lat: float, lon: float, product: str, hours: int = 24) -> None:
         """Initialize the animated radar coordinator."""
+        # The animation is the next N hours of an hourly forecast: it changes
+        # once an hour, and the proxy pre-renders it right after the full hour.
         super().__init__(
-            hass,
-            _LOGGER,
-            name=f"{DOMAIN}_radar_anim_{product}",
-            update_interval=timedelta(seconds=RADAR_OZE_UPDATE_INTERVAL),
+            hass, f"{DOMAIN}_radar_anim_{product}", lat, lon, product,
+            RADAR_ANIM_UPDATE_INTERVAL, RADAR_ANIM_UPDATE_INTERVAL,
         )
-        self.lat = lat
-        self.lon = lon
-        self.product = product
         self.hours = hours
-        self.image_bytes: bytes | None = None
-        self._base_interval = RADAR_OZE_UPDATE_INTERVAL
-        self._max_interval = max(min(RADAR_OZE_UPDATE_INTERVAL * 2, 600), RADAR_OZE_UPDATE_INTERVAL)
-        self._unchanged_count = 0
-        self._image_hash: str | None = None
+        self.content_type = "image/gif"
 
-    async def _async_update_data(self) -> dict[str, Any]:
-        """Fetch animated GIF from IMGW API Proxy."""
-        url = (
-            f"{FORECAST_API_URL}/radar?lat={self.lat}&lon={self.lon}"
-            f"&product={self.product}&animate={self.hours}&t={int(time.time())}"
-        )
-        session = async_get_clientsession(self.hass)
-        try:
-            async with session.get(
-                url,
-                timeout=aiohttp.ClientTimeout(total=60),
-                headers={"Cache-Control": "no-cache"},
-            ) as resp:
-                if resp.status == 200:
-                    new_bytes = await resp.read()
-                    new_hash = hashlib.md5(new_bytes).hexdigest()
-                    if self._image_hash is not None and new_hash == self._image_hash:
-                        self._unchanged_count += 1
-                    else:
-                        self._unchanged_count = 0
-                    self._image_hash = new_hash
-                    self.image_bytes = new_bytes
-                    self._adapt_interval()
-                    return {"hours": self.hours}
-                _LOGGER.debug("Animated radar %s returned %s, keeping previous", self.product, resp.status)
-                return {"hours": self.hours}
-        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
-            _LOGGER.debug("Animated radar %s fetch failed: %s", self.product, err)
-            if self.image_bytes:
-                return {"hours": self.hours}
-            raise UpdateFailed(f"Animated radar {self.product} unavailable: {err}") from err
+    def _params(self) -> dict[str, Any]:
+        return {
+            "lat": round_coord(self.lat),
+            "lon": round_coord(self.lon),
+            "product": self.product,
+            "animate": self.hours,
+        }
 
-    def _adapt_interval(self) -> None:
-        """Extend polling interval after consecutive identical frames."""
-        new_interval = self._max_interval if self._unchanged_count >= 2 else self._base_interval
-        if self.update_interval != timedelta(seconds=new_interval):
-            _LOGGER.debug(
-                "Animated radar %s interval adapted: %ds (unchanged_count=%d)",
-                self.product, new_interval, self._unchanged_count,
-            )
-            self.update_interval = timedelta(seconds=new_interval)
+    def _result(self) -> dict[str, Any]:
+        return {"hours": self.hours}

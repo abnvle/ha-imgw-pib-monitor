@@ -1,4 +1,4 @@
-"""Tests for data coordinators — parsing and helper logic."""
+"""Tests for data coordinators - parsing and helper logic."""
 
 from __future__ import annotations
 
@@ -385,3 +385,40 @@ class TestParseWarningsHydro:
         assert result["warnings"][0]["level"] == 3
         assert result["warnings"][0]["event"] == "High level"
         assert result["warnings"][1]["level"] == 1
+
+
+
+
+class TestParseHydroBackup:
+    """Records converted from the backup source parse into the same shape."""
+
+    def test_backup_record(self):
+        from custom_components.imgw_pib_monitor.api import convert_public_hydro
+        stub = _make_coordinator_stub()
+        rec = convert_public_hydro({
+            "id_stacji": "150190370", "stacja": "Warszawa-Bulwary", "rzeka": "Wisła",
+            "wojewodztwo": "mazowieckie", "lon": "21.0306", "lat": "52.2386",
+            "stan_alarmowy": "650", "stan_ostrzegawczy": "600",
+            "stan_wody": "612", "stan_wody_data_pomiaru": "2026-12-14 12:50:00",
+            "temperatura_wody": "3.4", "temperatura_wody_data_pomiaru": "2026-12-14 12:00:00",
+            "przeplyw": "310.5", "przeplyw_data": "2026-12-14 11:50:00",
+        })
+        r = stub._parse_hydro(rec)
+        assert r["data_source"] == "danepubliczne"
+        assert r["station_id"] == "150190370"
+        assert r["river"] == "Wisła"
+        assert r["water_level"] == 612
+        assert r["water_level_date"] == "2026-12-14T12:50:00"
+        assert r["water_level_state"] == "warning"
+        assert r["water_level_trend"] is None
+        assert r["warning_remaining"] == -12
+        assert r["alarm_remaining"] == 38
+        assert r["flow"] == 310.5
+        assert r["water_temperature"] == 3.4
+        assert r["latitude"] == 52.2386
+
+    def test_hydro_back_record_marked_primary(self):
+        stub = _make_coordinator_stub()
+        r = stub._parse_hydro(SAMPLE_HYDRO_DATA[0])
+        assert r["data_source"] == "hydro-back"
+        assert r["flow"] is None and r["water_temperature"] is None

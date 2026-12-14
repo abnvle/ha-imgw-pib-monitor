@@ -158,3 +158,132 @@ class TestImgwApiClientWarnings:
 
         result = await client.get_warnings_meteo()
         assert result == []
+
+
+# ── Hydro backup source (danepubliczne) ───────────────────────
+
+SAMPLE_PUBLIC_HYDRO = [
+    {
+        "id_stacji": "150190370", "stacja": "Warszawa-Bulwary", "rzeka": "Wisła",
+        "wojewodztwo": "mazowieckie", "lon": "21.0306", "lat": "52.2386",
+        "stan_alarmowy": "650", "stan_ostrzegawczy": "600",
+        "stan_wody": "612", "stan_wody_data_pomiaru": "2026-12-14 12:50:00",
+        "temperatura_wody": "3.4", "temperatura_wody_data_pomiaru": "2026-12-14 12:00:00",
+        "przeplyw": "310.5", "przeplyw_data": "2026-12-14 11:50:00",
+    },
+    {"id_stacji": None, "stacja": "bez kodu"},
+]
+
+
+def _make_routed_session(routes):
+    """Mock session answering per URL prefix: {prefix: (status, json) | Exception}."""
+    def _get(url, **kwargs):
+        for prefix, answer in routes.items():
+            if url.startswith(prefix):
+                if isinstance(answer, Exception):
+                    raise answer
+                status, data = answer
+                resp = AsyncMock()
+                resp.status = status
+                resp.json = AsyncMock(return_value=data)
+                resp.__aenter__ = AsyncMock(return_value=resp)
+                resp.__aexit__ = AsyncMock(return_value=False)
+                return resp
+        raise AssertionError(f"unexpected URL {url}")
+
+    session = MagicMock(spec=aiohttp.ClientSession)
+    session.get = MagicMock(side_effect=_get)
+    return session
+
+
+HYDRO_BACK = "https://hydro-back.imgw.pl/list/hydro"
+PUBLIC = "https://danepubliczne.imgw.pl/api/data/hydro"
+
+
+class TestHydroBackup:
+    """hydro-back stays primary; danepubliczne is used only when it fails."""
+
+    @pytest.mark.asyncio
+    async def test_hydro_back_is_primary(self):
+        session = _make_routed_session({HYDRO_BACK: (200, SAMPLE_HYDRO_DATA), PUBLIC: (200, SAMPLE_PUBLIC_HYDRO)})
+        client = ImgwApiClient(session)
+        result = await client.get_all_hydro_data()
+        assert result == SAMPLE_HYDRO_DATA
+        assert client.hydro_source == "hydro-back"
+        assert all(c.args[0].startswith(HYDRO_BACK) for c in session.get.call_args_list)
+
+    @pytest.mark.asyncio
+    async def test_backup_when_hydro_back_unreachable(self):
+        session = _make_routed_session({
+            HYDRO_BACK: aiohttp.ClientConnectorError(MagicMock(), OSError("Name or service not known")),
+            PUBLIC: (200, SAMPLE_PUBLIC_HYDRO),
+        })
+        client = ImgwApiClient(session)
+        result = await client.get_all_hydro_data()
+        assert client.hydro_source == "danepubliczne"
+        assert len(result) == 1  # record without id_stacji dropped
+        r = result[0]
+        assert r["code"] == "150190370"
+        assert r["_source"] == "danepubliczne"
+        assert r["currentState"] == {"value": "612", "date": "2026-12-14T12:50:00"}
+        assert r["statusCode"] == "warning"
+        assert r["flow"]["value"] == "310.5"
+
+    @pytest.mark.asyncio
+    async def test_backup_when_hydro_back_returns_empty_or_error(self):
+        for answer in [(200, []), (503, {})]:
+            session = _make_routed_session({HYDRO_BACK: answer, PUBLIC: (200, SAMPLE_PUBLIC_HYDRO)})
+            client = ImgwApiClient(session)
+            assert (await client.get_all_hydro_data())[0]["code"] == "150190370"
+
+    @pytest.mark.asyncio
+    async def test_both_sources_down_returns_empty(self):
+        session = _make_routed_session({HYDRO_BACK: (503, {}), PUBLIC: (500, {})})
+        client = ImgwApiClient(session)
+        assert await client.get_all_hydro_data() == []
+
+    @pytest.mark.asyncio
+    async def test_station_list_works_from_backup(self):
+        session = _make_routed_session({HYDRO_BACK: (503, {}), PUBLIC: (200, SAMPLE_PUBLIC_HYDRO)})
+        client = ImgwApiClient(session)
+        stations = await client.get_hydro_stations()
+        assert stations == {"150190370": "Warszawa-Bulwary (Wisła)"}
+
+    def test_status_thresholds(self):
+        from custom_components.imgw_pib_monitor.api import convert_public_hydro
+        base = {"id_stacji": "1", "stan_ostrzegawczy": "600", "stan_alarmowy": "650"}
+        assert convert_public_hydro({**base, "stan_wody": "650"})["statusCode"] == "alarm"
+        assert convert_public_hydro({**base, "stan_wody": "599"})["statusCode"] is None
+        assert convert_public_hydro({**base, "stan_wody": None})["statusCode"] is None
+
+
+class TestNoActiveWarnings:
+    """Issue #12: danepubliczne answers 404 when no warnings are in force."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("method", ["get_warnings_meteo", "get_warnings_hydro"])
+    async def test_404_is_empty_list_without_warning_log(self, method, caplog):
+        client = ImgwApiClient(_make_mock_session({}, status=404))
+        with caplog.at_level("WARNING"):
+            assert await getattr(client, method)() == []
+        assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+    @pytest.mark.asyncio
+    async def test_no_products_message_is_empty_list(self, caplog):
+        data = {"status": False, "message": "No products were found"}
+        client = ImgwApiClient(_make_mock_session(data))
+        with caplog.at_level("WARNING"):
+            assert await client.get_warnings_hydro() == []
+        assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+    @pytest.mark.asyncio
+    async def test_other_errors_still_raise(self):
+        client = ImgwApiClient(_make_mock_session({}, status=500))
+        with pytest.raises(ImgwApiError, match="status 500"):
+            await client.get_warnings_meteo()
+
+    @pytest.mark.asyncio
+    async def test_404_on_station_list_is_still_an_error(self):
+        client = ImgwApiClient(_make_mock_session({}, status=404))
+        with pytest.raises(ImgwApiError):
+            await client.get_all_synop_data()

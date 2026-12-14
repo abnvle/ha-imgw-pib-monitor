@@ -1,4 +1,4 @@
-"""Contract tests — validate that real IMGW APIs return data matching expected schemas.
+"""Contract tests - validate that real IMGW APIs return data matching expected schemas.
 
 These tests hit **live endpoints** and verify the JSON structure that the
 integration relies on. They do NOT check specific values (which change every
@@ -168,7 +168,7 @@ class TestImgwPublicApiContract:
         """GET /warningsmeteo returns a list or a 'no products' dict.
 
         The API returns ``{"status": false, "message": "No products were found"}``
-        when there are no active warnings — this is a valid empty response.
+        when there are no active warnings - this is a valid empty response.
         When warnings exist, each item must have the keys used by
         _parse_warnings_meteo.
         """
@@ -186,7 +186,7 @@ class TestImgwPublicApiContract:
         ) as resp:
             # API returns 404 when no warnings are active
             if resp.status == 404:
-                pytest.skip("No active meteorological warnings (API returned 404) — schema cannot be verified")
+                pytest.skip("No active meteorological warnings (API returned 404) - schema cannot be verified")
             assert resp.status == 200, f"Expected 200, got {resp.status}"
             data = await resp.json()
 
@@ -195,12 +195,12 @@ class TestImgwPublicApiContract:
             assert data.get("message") == "No products were found", (
                 f"Unexpected dict response: {data}"
             )
-            pytest.skip("No active meteorological warnings (API returned 'No products') — schema cannot be verified")
+            pytest.skip("No active meteorological warnings (API returned 'No products') - schema cannot be verified")
 
         assert isinstance(data, list), f"Expected list or dict, got {type(data).__name__}"
 
         if len(data) == 0:
-            pytest.skip("No active meteorological warnings — schema cannot be verified")
+            pytest.skip("No active meteorological warnings - schema cannot be verified")
 
         for item in data[:3]:
             missing = required_keys - set(item.keys())
@@ -217,7 +217,7 @@ class TestImgwPublicApiContract:
         """GET /warningshydro returns a list or a 'no products' dict.
 
         The API returns ``{"status": false, "message": "No products were found"}``
-        when there are no active warnings — this is a valid empty response.
+        when there are no active warnings - this is a valid empty response.
         When warnings exist, each item must have the keys used by
         _parse_warnings_hydro.
         """
@@ -236,7 +236,7 @@ class TestImgwPublicApiContract:
         ) as resp:
             # API returns 404 when no warnings are active
             if resp.status == 404:
-                pytest.skip("No active hydrological warnings (API returned 404) — schema cannot be verified")
+                pytest.skip("No active hydrological warnings (API returned 404) - schema cannot be verified")
             assert resp.status == 200, f"Expected 200, got {resp.status}"
             data = await resp.json()
 
@@ -245,12 +245,12 @@ class TestImgwPublicApiContract:
             assert data.get("message") == "No products were found", (
                 f"Unexpected dict response: {data}"
             )
-            pytest.skip("No active hydrological warnings (API returned 'No products') — schema cannot be verified")
+            pytest.skip("No active hydrological warnings (API returned 'No products') - schema cannot be verified")
 
         assert isinstance(data, list), f"Expected list or dict, got {type(data).__name__}"
 
         if len(data) == 0:
-            pytest.skip("No active hydrological warnings — schema cannot be verified")
+            pytest.skip("No active hydrological warnings - schema cannot be verified")
 
         for item in data[:3]:
             missing = required_keys - set(item.keys())
@@ -264,7 +264,7 @@ class TestImgwPublicApiContract:
             if obszary:
                 assert "opis" in obszary[0], "obszary items must have 'opis' key"
 
-            # level key — API uses 'stopień' (with Polish diacritic) or 'stopien'
+            # level key - API uses 'stopień' (with Polish diacritic) or 'stopien'
             has_level = "stopień" in item or "stopien" in item
             assert has_level, "warnings_hydro item missing both 'stopień' and 'stopien'"
 
@@ -309,7 +309,7 @@ class TestImgwProxyApiContract:
         """GET /forecast?lat=52.23&lon=21.01 returns forecast data.
 
         The coordinator accepts both ``{"current": ...}`` and
-        ``{"data": {"current": ...}}`` — we verify whichever form is returned.
+        ``{"data": {"current": ...}}`` - we verify whichever form is returned.
         """
         async with http_session.get(
             f"{IMGW_PROXY}/forecast",

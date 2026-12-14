@@ -23,6 +23,8 @@ from homeassistant.const import (
     EntityCategory,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -598,18 +600,31 @@ async def async_setup_entry(
     """Set up IMGW-PIB Monitor sensors based on a config entry."""
     coordinator: ImgwDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     entities: list[ImgwSensorEntity] = []
+    # Data may be missing at startup (IMGW source down): the entry still loads
+    data = coordinator.data or {}
+    ent_reg = er.async_get(hass)
 
-    # Helper function to add sensors only if they have data
+    def _registered(desc: ImgwSensorEntityDescription, station_id: str | None) -> bool:
+        """Sensor existed before - keep it even without a value right now."""
+        uid = sensor_unique_id(entry.entry_id, desc.key, station_id)
+        return ent_reg.async_get_entity_id("sensor", DOMAIN, uid) is not None
+
+    # A sensor is created when it has a value now, is always_create, or was
+    # registered before. The last one matters when a source is down at
+    # startup (e.g. hydro-back): without it the sensors would disappear until
+    # the next reload and HA would report them as no longer provided. Such
+    # sensors start unavailable / unknown and fill in when data comes back.
     def add_sensors(data_type: str, station_id: str | None, sensor_descs: tuple[ImgwSensorEntityDescription, ...]):
-        s_data = coordinator.data.get(data_type, {}).get(station_id) if station_id else coordinator.data.get(data_type)
-
-        if not s_data:
-            if station_id:
-                return  # No station data — don't create station sensors
-            s_data = {}  # For warnings — always create always_create sensors
+        s_data = data.get(data_type, {}).get(station_id) if station_id else data.get(data_type)
+        s_data = s_data or {}
 
         for desc in sensor_descs:
-            if desc.always_create or desc.value_fn(s_data) is not None:
+            if (
+                # always_create: warnings always; a station only with data
+                (desc.always_create and (s_data or not station_id))
+                or (s_data and desc.value_fn(s_data) is not None)
+                or _registered(desc, station_id)
+            ):
                 entities.append(ImgwSensorEntity(coordinator, desc, data_type, station_id))
 
     # 1. Weather (SYNOP)
@@ -660,13 +675,18 @@ class ImgwSensorEntity(CoordinatorEntity[ImgwDataUpdateCoordinator], SensorEntit
         self._station_id = station_id
 
         # Unique ID - scoped to entry + station to keep entries independent
-        eid = coordinator.config_entry.entry_id
-        if station_id:
-            uid = f"{eid}_{sid_to_uid(station_id)}_{description.key}"
-        else:
-            # For warnings - stable ID regardless of filtering level
-            uid = f"{eid}_{description.key}"
-        self._attr_unique_id = uid
+        self._attr_unique_id = sensor_unique_id(
+            coordinator.config_entry.entry_id, description.key, station_id
+        )
+
+    @property
+    def available(self) -> bool:
+        """Station sensors are unavailable while their station has no data."""
+        if not super().available or self.coordinator.data is None:
+            return False
+        if self._station_id:
+            return bool(self._station_data)
+        return True
 
     @property
     def _station_data(self) -> dict[str, Any]:
@@ -691,7 +711,7 @@ class ImgwSensorEntity(CoordinatorEntity[ImgwDataUpdateCoordinator], SensorEntit
         return {"station_suffix": ""}
 
     @property
-    def device_info(self) -> dict[str, Any]:
+    def device_info(self) -> DeviceInfo:
         """Return device info."""
         is_auto = self.coordinator.config_data.get(CONF_AUTO_DETECT, False)
         mode_label = "autodiscovery" if is_auto else "manual"
@@ -716,7 +736,7 @@ class ImgwSensorEntity(CoordinatorEntity[ImgwDataUpdateCoordinator], SensorEntit
 
             identifier = f"{self._data_type}_{self._station_id}_{eid}"
         else:
-            # Warnings — distinguish meteo from hydro in name
+            # Warnings - distinguish meteo from hydro in name
             voiv_code = self.coordinator.config_data.get(CONF_VOIVODESHIP, "")
             powiat_code = self.coordinator.config_data.get(CONF_POWIAT)
             use_powiat = self.coordinator.config_data.get(CONF_USE_POWIAT_FOR_WARNINGS, False)
@@ -735,21 +755,21 @@ class ImgwSensorEntity(CoordinatorEntity[ImgwDataUpdateCoordinator], SensorEntit
 
             if use_powiat and powiat_code and powiat_code != "all":
                 powiat_name = self.coordinator.config_data.get(CONF_POWIAT_NAME, powiat_code)
-                name = f"Ostrzeżenia {warning_type_label} — {powiat_name}"
+                name = f"Ostrzeżenia {warning_type_label} - {powiat_name}"
             else:
                 voiv_name = VOIVODESHIPS.get(voiv_code, voiv_code)
-                name = f"Ostrzeżenia {warning_type_label} — {voiv_name}"
+                name = f"Ostrzeżenia {warning_type_label} - {voiv_name}"
 
             model = f"Ostrzeżenia - tryb: {mode_label} | Dane z API IMGW-PIB"
 
-        return {
-            "identifiers": {(DOMAIN, identifier)},
-            "name": name,
-            "manufacturer": MANUFACTURER,
-            "model": model,
-            "entry_type": "service",
-            "configuration_url": "https://github.com/abnvle/ha-imgw-pib-monitor",
-        }
+        return DeviceInfo(
+            identifiers={(DOMAIN, identifier)},
+            name=name,
+            manufacturer=MANUFACTURER,
+            model=model,
+            entry_type=DeviceEntryType.SERVICE,
+            configuration_url="https://github.com/abnvle/ha-imgw-pib-monitor",
+        )
 
     @property
     def native_value(self) -> Any:
@@ -781,6 +801,13 @@ class ImgwSensorEntity(CoordinatorEntity[ImgwDataUpdateCoordinator], SensorEntit
             attrs["longitude"] = data.get("longitude")
 
         return attrs or None
+
+def sensor_unique_id(entry_id: str, key: str, station_id: str | None) -> str:
+    """Unique ID: entry + station + key; warnings: entry + key (stable across filtering)."""
+    if station_id:
+        return f"{entry_id}_{sid_to_uid(station_id)}_{key}"
+    return f"{entry_id}_{key}"
+
 
 def sid_to_uid(station_id: Any) -> str:
     """Convert station ID to a safe unique ID part."""

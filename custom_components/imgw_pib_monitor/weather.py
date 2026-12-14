@@ -16,6 +16,7 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -53,15 +54,15 @@ class ImgwWeatherEntity(CoordinatorEntity, WeatherEntity):
         self._entry_id = config_entry.entry_id
 
     @property
-    def device_info(self) -> dict[str, Any]:
+    def device_info(self) -> DeviceInfo:
         """Return device info."""
-        return {
-            "identifiers": {(DOMAIN, f"forecast_{self._entry_id}")},
-            "name": f"IMGW Prognoza — {self._location_name}",
-            "manufacturer": MANUFACTURER,
-            "model": "Prognoza pogody | IMGW-PIB",
-            "entry_type": "service",
-        }
+        return DeviceInfo(
+            identifiers={(DOMAIN, f"forecast_{self._entry_id}")},
+            name=f"IMGW Prognoza - {self._location_name}",
+            manufacturer=MANUFACTURER,
+            model="Prognoza pogody | IMGW-PIB",
+            entry_type=DeviceEntryType.SERVICE,
+        )
 
     @property
     def _current(self) -> dict | None:

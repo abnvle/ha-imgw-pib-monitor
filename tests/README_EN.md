@@ -1,4 +1,4 @@
-# Tests — IMGW-PIB Monitor
+# Tests - IMGW-PIB Monitor
 
 *[Wersja polska](README.md)*
 
@@ -45,18 +45,18 @@ tests/
 
 ### Unit tests (`-m "not contract"`)
 
-Test business logic in isolation — no internet, no running Home Assistant
+Test business logic in isolation - no internet, no running Home Assistant
 instance. API responses are mocked with sample data from `conftest.py`.
 
 | File | What it tests |
 |------|--------------|
-| `test_api.py` | `ImgwApiClient` — `_fetch()`, HTTP error handling, synop/hydro/meteo/warnings methods, station mapping |
-| `test_config_flow.py` | Configuration flow — auto mode (GPS), manual mode, voivodeship inference from coordinates, validation |
-| `test_const.py` | `parse_imgw_icon()` — mapping IMGW icon codes to HA conditions; constant consistency (voivodeships, stations, coordinates) |
-| `test_coordinator.py` | `_safe_float()`, `_safe_int()`, `_parse_synop()`, `_parse_hydro()`, `_parse_meteo()`, `_parse_warnings_meteo()`, `_parse_warnings_hydro()` — raw JSON to sensor data conversion |
-| `test_sensor.py` | Sensor descriptors — unique keys, `value_fn` for each data type, value extraction from coordinator data |
-| `test_utils.py` | `haversine()` — distance between points; `nominatim_reverse_geocode()`, `reverse_geocode()`, `geocode_location()` — geocoding with mocks |
-| `test_weather.py` | Weather entity — current properties, condition (icon + fallback), extra attributes, daily forecast (date grouping, day+night merging), hourly forecast |
+| `test_api.py` | `ImgwApiClient` - `_fetch()`, HTTP error handling, synop/hydro/meteo/warnings methods, station mapping |
+| `test_config_flow.py` | Configuration flow - auto mode (GPS), manual mode, voivodeship inference from coordinates, validation |
+| `test_const.py` | `parse_imgw_icon()` - mapping IMGW icon codes to HA conditions; constant consistency (voivodeships, stations, coordinates) |
+| `test_coordinator.py` | `_safe_float()`, `_safe_int()`, `_parse_synop()`, `_parse_hydro()`, `_parse_meteo()`, `_parse_warnings_meteo()`, `_parse_warnings_hydro()` - raw JSON to sensor data conversion |
+| `test_sensor.py` | Sensor descriptors - unique keys, `value_fn` for each data type, value extraction from coordinator data |
+| `test_utils.py` | `haversine()` - distance between points; `nominatim_reverse_geocode()`, `reverse_geocode()`, `geocode_location()` - geocoding with mocks |
+| `test_weather.py` | Weather entity - current properties, condition (icon + fallback), extra attributes, daily forecast (date grouping, day+night merging), hourly forecast |
 
 ### Contract tests (`-m contract`)
 
@@ -75,7 +75,7 @@ what the integration code expects.
 | `test_reverse_geocode_response_schema` | `nominatim.openstreetmap.org/reverse` | Reverse geocode, `address` with `city`/`town`/`village` |
 
 > Warning tests (meteo/hydro) use `pytest.skip()` when no active warnings
-> exist — an empty list cannot be schema-validated.
+> exist - an empty list cannot be schema-validated.
 
 ## Useful commands
 

@@ -8,6 +8,7 @@ from typing import Any
 import aiohttp
 
 from .const import USER_AGENT
+from .proxy import proxy_url
 
 
 async def nominatim_reverse_geocode(
@@ -75,12 +76,12 @@ async def reverse_geocode(
 
     Returns:
         Location details dictionary with keys: teryt, province, district,
-        commune, name — or None if nothing found within 50 km.
+        commune, name - or None if nothing found within 50 km.
     """
     if not search_hints:
         return None
 
-    url = "https://imgw-api-proxy.evtlab.pl/search"
+    url = proxy_url("/search")
     headers = {"User-Agent": USER_AGENT}
 
     best_location = None
@@ -157,7 +158,7 @@ async def geocode_location(
         List of tuples (latitude, longitude, location_details, display_name) or None if not found
         location_details contains: teryt, province, district, commune, name, synoptic
     """
-    url = "https://imgw-api-proxy.evtlab.pl/search"
+    url = proxy_url("/search")
     params = {
         "name": location_name,
     }

@@ -11,63 +11,38 @@
 
 *[Wersja polska](README.md)*
 
-Home Assistant integration using public data from IMGW-PIB (Institute of Meteorology and Water Management - National Research Institute). Provides weather, hydrological, and warning data for any location in Poland.
+This integration brings data from the Polish Institute of Meteorology and Water Management (IMGW-PIB) into Home Assistant as sensors, a weather entity and map cameras. It works for any location in Poland and needs no API key.
 
-[![Open repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=abnvle&repository=ha-imgw-pib-monitor&category=integration)
+[![Open the repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=abnvle&repository=ha-imgw-pib-monitor&category=integration)
 
-## Features
+## What you get
 
-### Basic
+- Readings from the nearest IMGW stations: synoptic (weather), meteorological (10-minute readings) and river gauge (water level).
+- Meteorological and hydrological warnings for your voivodeship or county.
+- Optionally, detailed warnings from meteo.imgw.pl with a binary sensor for each phenomenon.
+- Optionally, a weather entity with daily and hourly forecasts.
+- Optionally, map cameras: rain radar, satellite images, and solar and wind power forecasts.
 
-- **Two configuration modes** - automatic (GPS) or manual (enter location)
-- **Config Flow UI** - configuration through interface, zero YAML
-- **7 data sources** - synoptic, hydrological, meteorological, meteo warnings, hydro warnings, enhanced warnings (meteo.imgw.pl), extended hydro data (hydro-back)
-- **Up to 90+ entities** - temperature, wind, humidity, pressure, water level, flow, trends, alarms, warnings, phenomenon binary sensors, radar maps and more
-- **Weather entity** - weather forecast (daily and hourly) from IMGW-PIB as a weather entity
-- **Radar & satellite maps** - optional camera entities with precipitation, reflectivity, 1h accumulation and satellite imagery
-- **Multiple instances** - add integration multiple times for different locations
-- **Polish & English translations**
-- **No API key required** - data from public IMGW-PIB API
-
-### Advanced
-
-- **Auto-Discovery** - automatic detection and update of nearest stations based on Home Assistant location
-- **Geocoding** - location search by name with suggestions (municipality, county, voivodeship)
-- **County-level warning filtering** - precise filtering of meteorological and hydrological warnings with TERYT codes
-- **Automatic region detection** - system recognizes region based on coordinates
-- **Distance calculation** - each sensor shows distance to measurement station
-- **Global coordinator** - centralized data fetching with rate limiting, saves API requests
-- **Options Flow** - change update interval and toggle weather forecast at any time (5-120 minutes)
-- **Geographic coordinates** - all sensors contain station coordinates in attributes
-- **Weather forecast** - optional weather entity with daily and hourly forecast (data from IMGW API Proxy)
-- **Enhanced warnings** - detailed warnings from meteo.imgw.pl with 16 phenomenon types (thunderstorms, hail, frost, heat etc.) as binary sensors
-- **Extended hydro data** - water level trend, distance to alarm/warning thresholds, water state from hydro-back API
-- **Dynamic station coordinates** - synoptic station coordinates fetched from API (fallback to local data)
-- **Fault tolerance** - radar map and forecast failures don't block the rest of the integration
+You can add the integration more than once, for example for your home and a holiday cottage. Each entry has its own stations and settings, while IMGW data is fetched once for all of them.
 
 ## Screenshots
 
-### Integration entries
-Each location creates separate devices — measurement stations, warnings and weather forecast.
+Each location creates its own devices: measuring stations, warnings and the forecast.
 
 ![Integration entries](docs/integration_entries.png)
-
----
 
 <table>
 <tr>
 <td width="50%">
 
-### Weather forecast
-Weather entity with current conditions, daily and hourly forecast.
+**Weather forecast**
 
 ![Weather forecast](docs/weather_forecast.png)
 
 </td>
 <td width="50%">
 
-### Meteorological warnings
-8 sensors per warning type — from active count to full warning text.
+**Meteorological warnings**
 
 ![Meteo warnings](docs/meteo_warnings.png)
 
@@ -75,236 +50,131 @@ Weather entity with current conditions, daily and hourly forecast.
 </tr>
 </table>
 
----
-
-### Hydrological data
-Measurement sensors (water level, flow, water temperature) and diagnostic sensors (station ID, distance).
+**Hydrological data**
 
 ![Hydrological data](docs/hydro_data.png)
 
-## Configuration modes
+## Installation
 
-### Automatic mode (Auto-Discovery)
+### HACS
 
-The system uses GPS coordinates from Home Assistant configuration. After selecting this mode, the integration automatically searches for the nearest measurement stations of all types (synoptic, hydrological, meteorological) within 50 km radius. In the next step you can choose which data types to monitor.
+1. Open HACS and search for **IMGW-PIB Monitor** (or use the button above).
+2. Install it and restart Home Assistant.
 
-Automatic mode features:
-- Automatic detection of nearest station for each data type
-- Dynamic station updates if Home Assistant location changes
-- Automatic recognition of voivodeship and county for warnings
-- One integration entry handles all selected data types
+If the integration doesn't show up in the search, add `https://github.com/abnvle/ha-imgw-pib-monitor` as a custom repository in HACS (**⋮ - Custom repositories**, category **Integration**).
 
-### Manual mode
+### Manual
 
-The system asks for a city name or address. After entering, the name is searched using IMGW API Proxy, which returns a list of suggestions with full details (city name, municipality, county, voivodeship, TERYT code). After selecting a location, the system searches for nearest measurement stations.
+Copy `custom_components/imgw_pib_monitor` into the `custom_components/` folder of your Home Assistant configuration and restart HA.
 
-Manual mode features:
-- Location search by name with data from IMGW API
-- Automatic retrieval of TERYT county code from API
-- Automatic recognition of voivodeship and county
-- Ability to select any location in Poland
-- Results sorted by rank (most important places first)
-- One integration entry handles all selected data types
+## Setup
+
+**Settings - Devices & services - Add integration - IMGW-PIB Monitor.** There are two modes.
+
+**Automatic** uses the coordinates from your Home Assistant settings and looks for the nearest station of each type within 50 km. It works out the voivodeship and county by itself. If you change the HA location, the integration moves to the new nearest stations on its next update.
+
+**Manual** is for a place other than your HA location. You type a town name, pick it from the suggestions (shown with municipality, county and voivodeship), and the integration looks for stations around that point.
+
+Either way, the last step is choosing what to enable: synoptic, meteorological and hydrological data, warnings, detailed warnings, the forecast and maps.
+
+### Options
+
+The **Configure** button on the integration entry lets you change:
+
+- the update interval for station data (5-120 minutes, default 30),
+- filtering warnings down to your county (available when the county was detected),
+- the weather forecast and detailed warnings (on/off),
+- the list of maps,
+- the map format: WebP (default, files about 4 times smaller) or PNG. PNG is useful if an automation saves the camera image to a `.png` file.
+
+With several entries, station data is fetched at the shortest interval among them.
 
 ## Sensors
 
-### Synoptic (8 sensors)
+### Synoptic station (8)
 
-| Sensor | Unit | Type |
-|---|---|---|
-| Temperature | °C | Measurement |
-| Wind speed | m/s | Measurement |
-| Wind direction | ° | Measurement |
-| Humidity | % | Measurement |
-| Precipitation | mm | Measurement |
-| Atmospheric pressure | hPa | Measurement |
-| Synop station ID | - | Diagnostic |
-| Synop distance | km | Diagnostic |
+Temperature (°C), wind speed (m/s), wind direction (°), humidity (%), precipitation total (mm), pressure (hPa). Plus two diagnostic sensors: station ID and distance from the location (km).
 
-Attributes: station name, station ID, measurement date, measurement time, geographic coordinates, distance
+Attributes: station name and ID, measurement date and hour, coordinates, distance.
 
-### Hydrological (10 sensors)
+### Meteorological station (10)
 
-| Sensor | Unit | Type |
-|---|---|---|
-| Water level | cm | Measurement |
-| Water flow | m³/s | Measurement |
-| Water temperature | °C | Measurement |
-| Water level state | enum (low/medium/high/warning/alarm/...) | Informational |
-| Water level trend | enum (strongly_falling/.../strongly_rising) | Informational |
-| Distance to warning level | cm | Measurement |
-| Distance to alarm level | cm | Measurement |
-| Water level alarm status | enum (none/warning/alarm) | Informational |
-| Hydro station ID | - | Diagnostic |
-| Hydro distance | km | Diagnostic |
+Air and ground temperature (°C), average and maximum wind speed and the gust over the last 10 minutes (m/s), wind direction (°), humidity (%), 10-minute precipitation (mm). Diagnostic: station ID and distance.
 
-Water level sensor attributes: alarm level (`alarm_level`), warning level (`warning_level`).
+### Hydrological station (10)
 
-All hydrological data (water level, alarm thresholds, trend, discharge, water temperature) is fetched from hydro-back API (`hydro-back.imgw.pl`) — the same source as the hydro.imgw.pl portal.
-
-### Meteorological (10 sensors)
-
-| Sensor | Unit | Type |
-|---|---|---|
-| Air temperature | °C | Measurement |
-| Ground temperature | °C | Measurement |
-| Average wind speed | m/s | Measurement |
-| Maximum wind speed | m/s | Measurement |
-| Wind gust (10 min) | m/s | Measurement |
-| Wind direction | ° | Measurement |
-| Humidity | % | Measurement |
-| Precipitation (10 min) | mm | Measurement |
-| Meteo station ID | - | Diagnostic |
-| Meteo distance | km | Diagnostic |
-
-Attributes: station name, station code, geographic coordinates, distance
-
-### Meteorological warnings (8 sensors)
-
-| Sensor | Description | Type |
-|---|---|---|
-| Active warnings count | Number of current warnings | Measurement |
-| Max warning level | Highest active level (1-3) | - |
-| Latest event name | Name of most severe warning | - |
-| Latest event level | Level of most severe warning | - |
-| Latest event probability | Probability of latest warning (%) | - |
-| Latest valid from | Start of validity period | - |
-| Latest valid to | End of validity period | - |
-| Latest warning content | Warning text (max 255 chars) | - |
-
-The "Active warnings count" sensor contains a `warnings` attribute with the full list of all active warnings.
-
-Warnings can be filtered by:
-- Voivodeship (16 voivodeships)
-- County (more precise filtering) - optional
-
-### Hydrological warnings (8 sensors)
-
-| Sensor | Description | Type |
-|---|---|---|
-| Active warnings count | Number of current hydro warnings | Measurement |
-| Max hydro warning level | Highest active level | - |
-| Latest hydro event name | Name/description of most severe warning | - |
-| Latest hydro event level | Level of most severe warning | - |
-| Latest hydro probability | Probability of latest warning (%) | - |
-| Latest hydro valid from | Start of validity period | - |
-| Latest hydro valid to | End of validity period | - |
-| Latest hydro description | Warning description (max 255 chars) | - |
-
-The "Active warnings count" sensor contains a `warnings` attribute with the full list of all active hydrological warnings.
-
-Warnings can be filtered by:
-- Voivodeship (16 voivodeships)
-- County (search in area descriptions) - optional
-
-### Enhanced warnings — meteo.imgw.pl (6 sensors + 38 binary sensors)
-
-Optional detailed meteorological warnings from meteo.imgw.pl API. Independent from standard warnings from danepubliczne.imgw.pl.
-
-#### Sensors (`sensor` platform)
-
-| Sensor | Description | Type |
-|---|---|---|
-| Present warnings count | All warnings (including future) | Measurement |
-| Active warnings count | Currently active warnings | Measurement |
-| Present max level | Max level among present | - |
-| Active max level | Max level among active | - |
-| Present phenomena | List of phenomenon codes | - |
-| Active phenomena | List of active phenomenon codes | - |
-
-#### Binary sensors (`binary_sensor` platform)
-
-**Per level** (6 sensors): for each level (1, 2, 3) — separate binary sensor for "present" and "active" modes.
-
-**Per phenomenon** (32 sensors): for each of 16 meteorological phenomena — separate binary sensor for "present" and "active" modes:
-
-| Code | Phenomenon | Icon |
-|---|---|---|
-| BU | Thunderstorms | mdi:weather-lightning |
-| BG | Hailstorms | mdi:weather-hail |
-| IS | Heavy snow | mdi:weather-snowy-heavy |
-| ID | Heavy rain | mdi:weather-pouring |
-| MS | Freezing fog | mdi:weather-fog |
-| OB | Ice glaze | mdi:sun-snowflake-variant |
-| OM | Freezing precipitation | mdi:weather-snowy-rainy |
-| OS | Snowfall | mdi:weather-snowy |
-| PR | Ground frost | mdi:snowflake-thermometer |
-| RO | Thaw | mdi:snowflake-melt |
-| DB | Heavy rain with storms | mdi:weather-lightning-rainy |
-| MG | Dense fog | mdi:weather-hazy |
-| MR | Severe frost | mdi:snowflake-alert |
-| SW | Strong wind | mdi:weather-windy |
-| UP | Heat wave | mdi:weather-sunny-alert |
-| ZZ | Blizzards | mdi:weather-dust |
-
-Binary sensor attributes: warning level, probability, validity dates, SMS content.
-
-### Weather forecast (weather entity)
-
-Optional `weather.*` entity with data from IMGW API Proxy. Supports:
-
-| Property | Description |
+| Sensor | Unit / values |
 |---|---|
-| Condition | Based on IMGW icon (sunny, cloudy, rain etc.) |
-| Temperature | Current air temperature (°C) |
-| Apparent temperature | Feels-like temperature (°C) |
-| Humidity | Air humidity (%) |
-| Pressure | Atmospheric pressure (hPa) |
-| Wind speed | Wind speed (m/s) |
-| Wind gust | Wind gust speed (m/s) |
-| Wind bearing | Wind direction (°) |
-| Cloud coverage | Cloud coverage (%) |
+| Water level | cm |
+| Discharge | m³/s |
+| Water temperature | °C |
+| Water level state | low, medium, high, warning, alarm and more |
+| Water level trend | strongly_falling to strongly_rising |
+| Remaining to warning level | cm |
+| Remaining to alarm level | cm |
+| Alarm status | none, warning, alarm |
+| Station ID, distance | diagnostic |
 
-Extra attributes: precipitation, snow, sunrise/sunset, IMGW icon, forecast model.
+The water level sensor carries both thresholds as attributes: `warning_level` and `alarm_level`.
 
-Forecasts:
-- **Daily** - max/min temperature, wind, precipitation (day/night merged)
-- **Hourly** - full weather data for each hour
+The main source is hydro-back.imgw.pl, the backend of the hydro.imgw.pl website. When hydro-back doesn't respond, the integration switches to the public danepubliczne.imgw.pl API and goes back to hydro-back once it works again. In backup mode water level, thresholds, discharge and water temperature work as usual. The trend is unknown, and the level state only shows "warning" and "alarm", worked out from the thresholds. The station data shows which source was used as `data_source` (`hydro-back` or `danepubliczne`).
 
-### Radar, satellite & OZE maps (camera entities)
+### Meteorological and hydrological warnings (8 each)
 
-Optional `camera.*` entities with maps generated by IMGW API Proxy. 800×800 px image with OSM basemap, IMGW data overlay and location marker.
+Number of active warnings, the highest level, and for the most severe warning: event name, level, probability, start and end of validity, and text (up to 255 characters). The full list of active warnings is in the `warnings` attribute of the count sensor.
 
-#### Radar maps (refreshes every 5 minutes)
+Meteo warnings are filtered by the TERYT code of your voivodeship or county. Hydro warnings have no TERYT codes, so with county filtering the integration looks for the county name in the area description. If the name isn't there, the warning won't match.
 
-| Map | Description | Product |
+### Detailed warnings from meteo.imgw.pl (6 sensors and 38 binary sensors)
+
+A separate, more detailed source than the standard warnings. It tells apart **present** warnings (issued, including ones starting later) and **active** ones (in force right now).
+
+Sensors: warning count, highest level and the list of phenomenon codes, each in a "present" and an "active" version.
+
+Binary sensors: one for each level (1, 2, 3) and each of the 16 phenomena, again in "present" and "active" versions. Attributes include level, probability, validity dates and the SMS text.
+
+| Code | Phenomenon | Code | Phenomenon |
+|---|---|---|---|
+| BU | Thunderstorms | PR | Ground frost |
+| BG | Thunderstorms with hail | RO | Thaw |
+| IS | Heavy snowfall | DB | Heavy rain with thunderstorms |
+| ID | Heavy rainfall | MG | Dense fog |
+| MS | Freezing fog (rime) | MR | Severe frost |
+| OB | Icing | SW | Strong wind |
+| OM | Freezing precipitation | UP | Heat |
+| OS | Snowfall | ZZ | Blowing and drifting snow |
+
+## Weather forecast
+
+A `weather.*` entity with current conditions (temperature, feels-like, humidity, pressure, wind and gusts, cloud cover) plus hourly and daily forecasts. The daily forecast merges the day and night entries into one day with high and low temperatures. Attributes include precipitation, sunrise and sunset, and the forecast model.
+
+The forecast comes from IMGW API Proxy and is refreshed at most every 10 minutes, even if the entry interval is shorter. The IMGW model only changes once an hour anyway.
+
+## Maps (cameras)
+
+Each selected map is its own `camera.*` entity: an 800×800 px image with an OpenStreetMap base layer, IMGW data, a legend, the time and a location marker. Images are rendered by IMGW API Proxy.
+
+| Group | Maps | Refresh |
 |---|---|---|
-| Reflectivity (CMAX) | Maximum radar reflectivity — shows cloud and precipitation echoes | `cmax` |
-| Rainfall (SRI) | Surface rainfall intensity in mm/h | `sri` |
-| 1h accumulation (PAC) | Accumulated precipitation over the last hour in mm | `pac` |
+| Radar | Reflectivity (CMAX), rain rate (SRI), 1-hour precipitation total (PAC) | every 5 min |
+| Satellite | Natural colour, infrared clouds (works at night too), water vapour, cloud types | every 10 min |
+| Renewables | Solar and wind power output forecast (% of rated capacity) | every 30 min |
+| Renewables, animated | The same forecasts as a GIF covering the next 24 hours | every 30 min |
 
-#### Satellite imagery (refreshes every 5 minutes)
-
-| Map | Description | Product |
-|---|---|---|
-| Natural color | Satellite image in natural colors | `natural_color` |
-| Cloud cover (IR) | Infrared cloud map — works 24/7, regardless of time of day | `infrared` |
-| Water vapor | Water vapor channel 6.2µm — air mass movement | `water_vapor` |
-| Cloud type | NWC SAF cloud classification — low, medium, high, Cb | `cloud_type` |
-
-#### OZE — Renewable Energy forecasts (refreshes every full hour)
-
-Renewable energy generation forecast maps based on the ECMWF IFS 9km model. Data identical to meteo.imgw.pl, updated every full UTC hour. Animations show a 24-hour forecast ahead.
-
-| Map | Description | Product |
-|---|---|---|
-| PV generation | Photovoltaic generation forecast (% of nominal power) | `oze_pv` |
-| Wind generation | Wind generation forecast (% of nominal power) | `oze_wind` |
-| PV animation (GIF) | Animated GIF with 24h PV forecast | `oze_pv_anim` |
-| Wind animation (GIF) | Animated GIF with 24h wind forecast | `oze_wind_anim` |
+The renewables forecasts come from the ECMWF IFS model (9 km), match meteo.imgw.pl and change on the hour.
 
 <table>
 <tr>
 <td width="50%">
 
-**PV generation forecast (24h animation)**
+**Solar power forecast (24 h)**
 
 ![PV animation](docs/pv_animation.gif)
 
 </td>
 <td width="50%">
 
-**Wind generation forecast (24h animation)**
+**Wind power forecast (24 h)**
 
 ![Wind animation](docs/wind_animation.gif)
 
@@ -312,161 +182,41 @@ Renewable energy generation forecast maps based on the ECMWF IFS 9km model. Data
 </tr>
 </table>
 
-#### Configuration options
+Camera attributes: location coordinates, product and image time.
 
-Multi-select available in configuration — choose any combination of products:
+## What is fetched and how often
 
-| Category | Products |
+Station data (synop, meteo, hydro, warnings) is fetched by one shared coordinator for all entries. Each source has a minimum gap between fetches that matches how often IMGW updates it. A shorter interval in the options won't make requests more frequent:
+
+| Source | At most every |
 |---|---|
-| Radar | CMAX, SRI, PAC |
-| Satellite | Natural color, Cloud cover (IR), Water vapor, Cloud type |
-| OZE | PV generation, Wind generation, PV animation, Wind animation |
+| Meteorological data | 10 min |
+| Hydrological data | 15 min |
+| Synoptic data, warnings | 30 min |
+| Detailed warnings | 60 min |
 
-Radar images include color scales with values (dBZ, mm/h, mm). Cloud cover and cloud type images include color legends. OZE maps include generation scale (0-100%). Every image includes date and time in Polish timezone.
+With hydro-back data, the integration also fetches discharge and water temperature separately for each selected station.
 
-## Installation
+Maps and the forecast use conditional requests: if the image or forecast hasn't changed, the server answers "not modified" and nothing is transferred. When an image stays the same several times in a row, the camera polls less often. Intervals are shifted by a few percent at random so installations don't hit the server in the same second. If the server is overloaded and answers 429 or 503, the integration waits as long as the server asks (30 seconds to 30 minutes).
 
-### HACS (recommended)
+## When IMGW or the server is down
 
-1. Open HACS in Home Assistant
-2. Click **⋮** - **Custom repositories**
-3. Add `https://github.com/abnvle/ha-imgw-pib-monitor` with category **Integration**
-4. Search for **IMGW-PIB Monitor** and install
-5. Restart Home Assistant
+- Sensors, the weather entity and cameras don't disappear. If a source is down when Home Assistant starts, the entities show up as unavailable and fill in by themselves once data is back. No reload needed.
+- A failed fetch doesn't wipe data. The last good values stay, and the integration tries again on the next cycle.
+- On an error, a camera keeps showing the last image it got.
+- A station sensor is unavailable when the data has no reading for its station.
 
-### Manual
+## What is sent where
 
-1. Download the repository
-2. Copy `custom_components/imgw_pib_monitor` to your `custom_components/` directory
-3. Restart Home Assistant
-
-## Configuration
-
-### Automatic mode
-
-1. Go to **Settings - Devices & Services - Add Integration**
-2. Search for **IMGW-PIB Monitor**
-3. Select **Automatic (GPS)**
-4. System will find nearest stations for all data types
-5. Select data types you want to monitor:
-   - Synoptic data (weather)
-   - Meteorological data (detailed meteorology)
-   - Hydrological data (rivers)
-   - Meteorological warnings
-   - Hydrological warnings
-6. For warnings you can optionally enable county-level filtering
-7. Optionally enable weather forecast (weather entity)
-8. Confirm configuration
-
-### Manual mode
-
-1. Go to **Settings - Devices & Services - Add Integration**
-2. Search for **IMGW-PIB Monitor**
-3. Select **Manual (enter location)**
-4. Enter city name or address
-5. Select appropriate location from suggestion list
-6. System will find nearest stations for all data types
-7. Select data types you want to monitor
-8. For warnings you can optionally enable county-level filtering
-9. Optionally enable weather forecast (weather entity)
-10. Confirm configuration
-
-### Multiple instances
-
-You can add the integration multiple times for different locations. Each instance works independently and can monitor different data types.
-
-## Options
-
-After adding the integration you can change settings:
-
-1. Go to **Settings - Devices & Services**
-2. Find **IMGW-PIB Monitor** entry
-3. Click **CONFIGURE**
-4. Set new update interval (5-120 minutes)
-5. Enable or disable county-level warning filtering
-6. Enable or disable weather forecast (weather entity)
-7. Enable or disable enhanced warnings (meteo.imgw.pl)
-8. Select radar/satellite map (disabled, single product or all)
-
-Default update interval: 30 minutes. The global coordinator syncs to the shortest interval across all instances.
-
-## How the global coordinator works
-
-The integration uses two-tier coordinator architecture:
-
-1. **Global coordinator** - fetches all data from IMGW-PIB API. The interval syncs to the shortest interval across all integration instances. Uses rate limiting (2 concurrent requests with 200ms delay) to avoid overwhelming the API.
-
-2. **Instance coordinators** - each integration instance has its own coordinator that filters data from global coordinator and prepares it for its sensors. Updates occur according to set interval.
-
-3. **Forecast coordinator** (optional) - separate coordinator fetching weather forecast from IMGW API Proxy for the weather entity.
-
-Benefits:
-- One API request serves all integration instances
-- Reduced load on IMGW-PIB API
-- Better Home Assistant performance
-- Possibility of more frequent updates without worrying about API overload
-
-## TERYT codes
-
-TERYT county codes and names are fetched directly from IMGW API Proxy during configuration. The integration does not contain a local code database - this ensures it always uses up-to-date data without requiring updates after administrative changes.
-
-TERYT codes are used for:
-- Filtering meteorological warnings (API returns warnings with TERYT codes)
-- Filtering hydrological warnings (searching county name in area descriptions)
-- Automatic county detection based on geocoding
-
-TERYT code format: `AABB` where:
-- `AA` - voivodeship code (02-32)
-- `BB` - county code (01-99)
-
-Examples:
-- `1201` - Bochnia county (Malopolskie voivodeship)
-- `1261` - Krakow city (city with county rights)
-- `1465` - Warsaw city
-
-## Station coordinates
-
-### Synoptic stations (SYNOP)
-
-IMGW-PIB API does not return coordinates for synoptic stations. The integration contains hardcoded coordinate database for all 64 synoptic stations in Poland. Coordinates are used for:
-- Calculating distance to station
-- Automatic selection of nearest station in auto-discovery mode
-- Displaying station location in sensor attributes
-
-### Hydrological and meteorological stations
-
-For these stations coordinates are fetched directly from IMGW-PIB API.
-
-## Automatic updates in Auto-Discovery mode
-
-In automatic mode the integration continuously checks if Home Assistant location has changed. If it detects GPS coordinate changes, it automatically updates selected stations to nearest available. Thanks to this:
-- Integration works correctly after location change (e.g. moving installation)
-- You always use data from nearest stations
-- No need to manually reconfigure integration
-
-Update applies only to data types that were enabled during configuration.
-
-## Automatic region detection
-
-The system automatically detects voivodeship and county based on:
-
-### In automatic mode
-- Data from IMGW API Proxy (reverse geocoding - GPS coordinates -> nearest location)
-- API returns voivodeship name, county name, and TERYT code
-- Fallback: distance to voivodeship capitals if API doesn't return data
-
-### In manual mode
-- Data from IMGW API Proxy (location name includes voivodeship, county, TERYT code)
-- TERYT county code and name are retrieved directly from API
-
-Detected region is used for:
-- Filtering meteorological and hydrological warnings by TERYT code
-- Displaying information in device names
-- Automatic warning configuration
+- To IMGW: plain requests for station and warning lists, without your location.
+- To IMGW API Proxy (`imgw-api-proxy.evtlab.pl`), for the forecast and maps: coordinates rounded to three decimal places (about 110 m) and a `User-Agent` header with the integration version. During setup the proxy also handles the town search.
+- To OpenStreetMap Nominatim: your HA coordinates, only during setup in automatic mode (and once when migrating old entries), to find the town name and county.
 
 ## Automation examples
 
-### New meteo warning notification
+Entity IDs depend on the device name, so replace them with yours (Settings - Entities).
+
+Notify about a meteorological warning:
 
 ```yaml
 automation:
@@ -478,172 +228,57 @@ automation:
     action:
       - service: notify.mobile_app
         data:
-          title: "Meteorological warning"
+          title: "Weather warning"
           message: >
-            {{ state_attr('sensor.imgw_auto_discovery_warnings_meteo_latest', 'event') }}
-            Level: {{ state_attr('sensor.imgw_auto_discovery_warnings_meteo_latest', 'level') }}
-            Valid: {{ state_attr('sensor.imgw_auto_discovery_warnings_meteo_latest', 'valid_from') }} - {{ state_attr('sensor.imgw_auto_discovery_warnings_meteo_latest', 'valid_to') }}
+            {{ states('sensor.imgw_auto_discovery_warnings_meteo_latest_event') }},
+            level {{ states('sensor.imgw_auto_discovery_warnings_meteo_latest_level') }}
 ```
 
-### Frost alert
+High river level:
 
 ```yaml
 automation:
-  - alias: "Frost alert"
+  - alias: "High water level"
     trigger:
-      - platform: numeric_state
-        entity_id: sensor.imgw_auto_discovery_temperature
-        below: -15
+      - platform: state
+        entity_id: sensor.imgw_auto_discovery_water_level_alarm
+        to: "alarm"
     action:
       - service: notify.mobile_app
         data:
-          title: "Severe frost"
-          message: "Temperature dropped to {{ states('sensor.imgw_auto_discovery_temperature') }}°C at {{ state_attr('sensor.imgw_auto_discovery_temperature', 'station_name') }}"
+          title: "River at alarm level"
+          message: "Water level: {{ states('sensor.imgw_auto_discovery_water_level') }} cm"
 ```
-
-### High water level alert
-
-```yaml
-automation:
-  - alias: "Water level alert"
-    trigger:
-      - platform: numeric_state
-        entity_id: sensor.imgw_auto_discovery_water_level
-        above: 500
-    action:
-      - service: notify.mobile_app
-        data:
-          title: "High water level"
-          message: >
-            Water level in {{ state_attr('sensor.imgw_auto_discovery_water_level', 'river') }}
-            at {{ state_attr('sensor.imgw_auto_discovery_water_level', 'station_name') }}
-            is {{ states('sensor.imgw_auto_discovery_water_level') }} cm
-```
-
-### Strong wind notification
-
-```yaml
-automation:
-  - alias: "Strong wind alert"
-    trigger:
-      - platform: numeric_state
-        entity_id: sensor.imgw_auto_discovery_wind_speed
-        above: 15
-    action:
-      - service: notify.mobile_app
-        data:
-          title: "Strong wind"
-          message: "Wind speed: {{ states('sensor.imgw_auto_discovery_wind_speed') }} m/s ({{ (states('sensor.imgw_auto_discovery_wind_speed') | float * 3.6) | round(0) }} km/h)"
-```
-
-### Dashboard with warnings and weather
-
-```yaml
-type: vertical-stack
-cards:
-  - type: entities
-    title: IMGW Warnings
-    entities:
-      - entity: sensor.imgw_auto_discovery_warnings_meteo_count
-        name: Active meteo warnings
-      - entity: sensor.imgw_auto_discovery_warnings_meteo_max_level
-        name: Highest level
-      - entity: sensor.imgw_auto_discovery_warnings_meteo_latest
-        name: Latest warning
-      - entity: sensor.imgw_auto_discovery_warnings_hydro_count
-        name: Active hydro warnings
-  - type: weather-forecast
-    entity: weather.home
-  - type: entities
-    title: IMGW Data
-    entities:
-      - entity: sensor.imgw_auto_discovery_temperature
-        name: Temperature
-      - entity: sensor.imgw_auto_discovery_wind_speed
-        name: Wind
-      - entity: sensor.imgw_auto_discovery_humidity
-        name: Humidity
-      - entity: sensor.imgw_auto_discovery_pressure
-        name: Pressure
-```
-
-## API limits and optimization
-
-IMGW-PIB API does not require a key and has no official limits, but it's worth being reasonable:
-
-- **Global coordinator** fetches data according to shortest instance interval (default 30 minutes)
-- **Rate limiting** - maximum 2 concurrent requests with 200ms delay
-- **Cache** - all instances use the same data
-- **Timeout** - requests timeout after 30 seconds
-
-Recommendations:
-- Don't set interval below 5 minutes
-- For multiple instances use the same interval
-- API data is updated hourly, no point polling more often than every 15 minutes
 
 ## Troubleshooting
 
-### No stations nearby
+**No stations found nearby.** Check the coordinates in your HA settings, or use manual mode and enter the nearest larger town. Hydrological stations aren't available everywhere.
 
-If system doesn't find any stations within 50 km:
-- Check if GPS coordinates in Home Assistant are correct
-- Try manual mode and enter nearest large city
-- Some station types (especially hydrological) are not available everywhere
+**A sensor is unavailable or has no value.** Not every station measures every parameter, and IMGW sometimes returns empty fields. If all sensors of one type are unavailable, that IMGW source is most likely down: the HA log will have a warning naming it.
 
-### Incorrect data
+**Hydro warnings aren't filtered by county.** This only works when the county name appears in the warning's area description. You can turn county filtering off and stay with the voivodeship.
 
-If sensors show `unavailable` or `None`:
-- Check Home Assistant logs (`Settings - System - Logs`)
-- Some stations don't report all parameters
-- IMGW-PIB API sometimes returns empty values
+**A camera shows an old image.** Most likely IMGW hasn't published a newer one. The image time is in the `image_timestamp` attribute.
 
-### Warnings not filtered by county
+## Data sources
 
-- Check if county was detected (information in logs)
-- For hydro warnings filtering only works if county name appears in area descriptions
-- You can disable county filtering and keep only voivodeship
+| Data | Address |
+|---|---|
+| Synop, meteo, warnings | `danepubliczne.imgw.pl/api/data/{synop, meteo, warningsmeteo, warningshydro}` |
+| Hydro (main) | `hydro-back.imgw.pl/list/hydro`, `/station/hydro/discharge`, `/station/hydro/water-temperature` |
+| Hydro (backup) | `danepubliczne.imgw.pl/api/data/hydro` |
+| Detailed warnings | `meteo.imgw.pl/api/meteo/messages/v1/osmet/latest/osmet-teryt` |
+| Forecast, maps, search, synop station coordinates | `imgw-api-proxy.evtlab.pl` |
 
-### Data not updating
+> Data source: Institute of Meteorology and Water Management - National Research Institute (IMGW-PIB).
 
-- Check update interval in integration options
-- Check if global coordinator is fetching data (logs)
-- Check Home Assistant internet connection
-
-## Data source
-
-Data comes from public IMGW-PIB API:
-- `https://danepubliczne.imgw.pl/api/data/synop`
-- `https://danepubliczne.imgw.pl/api/data/meteo`
-- `https://danepubliczne.imgw.pl/api/data/warningsmeteo`
-- `https://danepubliczne.imgw.pl/api/data/warningshydro`
-
-Hydrological data (hydro-back API — same source as hydro.imgw.pl portal):
-- `https://hydro-back.imgw.pl/list/hydro` (station list, water level, alarm thresholds, trend)
-- `https://hydro-back.imgw.pl/station/hydro/discharge?id=...` (current discharge/flow)
-- `https://hydro-back.imgw.pl/station/hydro/water-temperature?id=...` (water temperature)
-
-Extended data:
-- `https://meteo.imgw.pl/api/meteo/messages/v1/osmet/latest/osmet-teryt` (enhanced warnings)
-
-IMGW API Proxy (forecast, radar, satellite, OZE, station coordinates):
-- `https://imgw-api-proxy.evtlab.pl/forecast` (weather forecast)
-- `https://imgw-api-proxy.evtlab.pl/radar?lat=...&lon=...&product=...` (radar, satellite & OZE maps)
-- `https://imgw-api-proxy.evtlab.pl/radar?...&product=oze_pv&hour=0` (OZE forecast — current hour)
-- `https://imgw-api-proxy.evtlab.pl/radar?...&product=oze_pv&animate=24` (OZE animation 24h)
-- `https://imgw-api-proxy.evtlab.pl/stations/synop` (synoptic station coordinates)
-
-OZE data (source: ECMWF IFS 9km model via IMGW):
-- `https://tilesources-c.imgw.pl/vector/oze/epsg3857/latest/` (OZE forecast images)
-
-> Measurement data provided by Instytut Meteorologii i Gospodarki Wodnej - Panstwowy Instytut Badawczy (Institute of Meteorology and Water Management - National Research Institute).
+Technical details are in [ARCHITECTURE_EN.md](ARCHITECTURE_EN.md).
 
 ## Author
 
-**Lukasz Kozik** - [lkozik@evilit.pl](mailto:lkozik@evilit.pl)
+Łukasz Kozik - [lkozik@evilit.pl](mailto:lkozik@evilit.pl)
 
-## Acknowledgments
-
-Thanks to [Allon](https://github.com/AllonGit/) for help in creating the integration.
+Thanks to [Allon](https://github.com/AllonGit/) for help with building the integration.
 
 ## License
 

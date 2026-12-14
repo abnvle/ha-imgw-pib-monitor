@@ -1,4 +1,7 @@
 -r requirements.txt
 homeassistant>=2024.1.0
+# Needed to import homeassistant.components.camera in tests (HA 2026+ imports them at module level)
+numpy
+PyTurboJPEG
 pytest>=7.0
 pytest-asyncio>=0.23

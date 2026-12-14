@@ -56,7 +56,7 @@ def _make_flow_with_hass(lat=52.2297, lon=21.0122):
 
 
 class TestStepUser:
-    """Tests for the initial user step — mode selection."""
+    """Tests for the initial user step - mode selection."""
 
     @pytest.mark.asyncio
     async def test_shows_form_without_input(self):
