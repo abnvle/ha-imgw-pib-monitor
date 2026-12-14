@@ -146,7 +146,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         update_interval=update_interval,
     )
 
-    await coordinator.async_config_entry_first_refresh()
+    # Like the forecast and radar: an IMGW outage at startup must not block
+    # the whole entry (forecast, radar) nor drop station sensors. Sensors are
+    # set up unavailable and the coordinator retries on its update interval.
+    await coordinator.async_refresh()
+    if not coordinator.last_update_success:
+        _LOGGER.warning(
+            "IMGW station data unavailable at startup, will retry: %s",
+            coordinator.last_exception,
+        )
 
     hass.data[DOMAIN][entry.entry_id] = coordinator
 

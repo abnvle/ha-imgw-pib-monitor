@@ -43,7 +43,8 @@ async def _setup_with_forecast(forecast_coordinator: MagicMock):
     entry.data = {CONF_ENABLE_WEATHER_FORECAST: True}
 
     data_coordinator = MagicMock()
-    data_coordinator.async_config_entry_first_refresh = AsyncMock()
+    data_coordinator.async_refresh = AsyncMock()
+    data_coordinator.last_update_success = True
     integration = MagicMock()
     integration.async_get_platforms = AsyncMock()
 
@@ -101,7 +102,8 @@ async def test_radar_camera_set_up_when_api_down_at_startup():
     entry.data = {CONF_ENABLE_RADAR_CAMERA: True, CONF_RADAR_PRODUCTS: ["cmax"]}
 
     data_coordinator = MagicMock()
-    data_coordinator.async_config_entry_first_refresh = AsyncMock()
+    data_coordinator.async_refresh = AsyncMock()
+    data_coordinator.last_update_success = True
     integration = MagicMock()
     integration.async_get_platforms = AsyncMock()
 
@@ -119,3 +121,34 @@ async def test_radar_camera_set_up_when_api_down_at_startup():
     assert "camera" in platforms
     assert hass.data[DOMAIN]["test_entry_123_radar_cmax"] is radar
     radar.async_config_entry_first_refresh.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_entry_loads_when_station_data_down_at_startup():
+    """IMGW station data outage at startup: entry still loads (no ConfigEntryNotReady)."""
+    data_coordinator = _make_forecast_coordinator(success=False)
+
+    hass = MagicMock()
+    hass.data = {DOMAIN: {"global_coordinator": MagicMock()}}
+    hass.config_entries.async_entries.return_value = []
+    hass.config_entries.async_forward_entry_setups = AsyncMock()
+
+    entry = MagicMock()
+    entry.entry_id = "test_entry_123"
+    entry.data = {}
+
+    integration = MagicMock()
+    integration.async_get_platforms = AsyncMock()
+
+    with (
+        patch(f"{MODULE}.ImgwDataUpdateCoordinator", return_value=data_coordinator),
+        patch(f"{MODULE}.async_get_loaded_integration", return_value=integration),
+        patch(f"{MODULE}._async_cleanup_enhanced_warnings"),
+        patch(f"{MODULE}._async_cleanup_forecast"),
+        patch(f"{MODULE}._async_cleanup_radar"),
+    ):
+        assert await async_setup_entry(hass, entry) is True
+
+    data_coordinator.async_config_entry_first_refresh.assert_not_called()
+    assert hass.data[DOMAIN]["test_entry_123"] is data_coordinator
+    assert "sensor" in hass.config_entries.async_forward_entry_setups.call_args.args[1]

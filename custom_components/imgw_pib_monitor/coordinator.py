@@ -52,6 +52,10 @@ from .utils import haversine
 
 _LOGGER = logging.getLogger(__name__)
 
+_FETCH_FAILED = object()
+_STATION_LISTS = frozenset({DATA_TYPE_SYNOP, DATA_TYPE_HYDRO, DATA_TYPE_METEO})
+
+
 class ImgwGlobalDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Global coordinator to fetch all IMGW-PIB data with rate limiting."""
 
@@ -118,7 +122,7 @@ class ImgwGlobalDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     return res
                 except (ImgwApiError, asyncio.TimeoutError) as err:
                     _LOGGER.warning("Error fetching IMGW endpoint %s: %s", endpoint_name, err)
-                    return default
+                    return _FETCH_FAILED
 
         # Only fetch enhanced warnings if any entry has them enabled
         fetch_enhanced = any(
@@ -154,9 +158,20 @@ class ImgwGlobalDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             keys_to_fetch.append(key)
             coros_to_run.append(_fetch_with_limit(factory(), name, default))
 
+        defaults = {key: default for key, _, default, _ in endpoint_specs}
         if coros_to_run:
             results = await asyncio.gather(*coros_to_run)
             for key, value in zip(keys_to_fetch, results):
+                # Station lists are never legitimately empty: [] means the
+                # source failed (hydro returns [] when both hydro sources are
+                # down). Warning lists can be empty — only errors count there.
+                failed = value is _FETCH_FAILED or (key in _STATION_LISTS and not value)
+                if failed:
+                    # Keep the last good data (if any) and retry next cycle
+                    # instead of wiping the stations for a whole TTL.
+                    if key not in self._endpoint_cache:
+                        self._endpoint_cache[key] = defaults[key]
+                    continue
                 self._endpoint_cache[key] = value
                 self._endpoint_last_fetch[key] = now
 
